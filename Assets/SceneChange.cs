@@ -1,38 +1,100 @@
+using System.Collections;
 using UnityEngine;
 using UnityEngine.SceneManagement;
 using UnityEngine.InputSystem;
+using TMPro;
+// UnityEngine.UI 구문 추가
+using UnityEngine.UI;
 
 public class SceneChange : MonoBehaviour
 {
     [Header("이동할 씬 이름")]
-    public string targetSceneName;
+    public string targetSceneName = "01_Stage_Seo";
+
+    [Header("안내 팝업 설정")]
+    public string promptMessage = "E키를 눌러 서정일 교수님 연구실 입장";
+    public TextMeshProUGUI promptTextUI;
+    public Image popupBackgroundUI; // 반투명 배경 연결용 추가
 
     private bool isPlayerNearby = false;
+    private bool isTransitioning = false;
+    private Texture2D fadeTexture;
+    private float alpha = 0.0f;
 
-    // 무엇이든 문 영역(Trigger) 안에 들어오면 감지!
-    private void OnTriggerEnter(Collider other)
+    private void Awake()
     {
-        isPlayerNearby = true;
-        Debug.Log(targetSceneName + " 문 영역 진입! (E키를 누르면 이동합니다)");
+        fadeTexture = new Texture2D(1, 1);
+        fadeTexture.SetPixel(0, 0, Color.black);
+        fadeTexture.Apply();
+
+        // 시작 시 텍스트와 배경 모두 끄기
+        SetActivePopup(false);
     }
 
-    // 영역에서 나갔을 때
+    private void OnTriggerEnter(Collider other)
+    {
+        // Debug Log는 그대로 유지
+        Debug.Log($"[Trigger 진입 감지됨] 부딪힌 오브젝트: {other.name}");
+
+        isPlayerNearby = true;
+        
+        if (promptTextUI != null) promptTextUI.text = promptMessage;
+        
+        // 팝업 켜기
+        SetActivePopup(true);
+    }
+
     private void OnTriggerExit(Collider other)
     {
+        Debug.Log("[Trigger 탈출 감지됨]");
+
         isPlayerNearby = false;
-        Debug.Log("문 영역에서 벗어남");
+        // 팝업 끄기
+        SetActivePopup(false);
     }
 
     void Update()
     {
-        // 문 근처에서 E키를 누르면 씬 이동
-        if (isPlayerNearby && Keyboard.current != null && Keyboard.current.eKey.wasPressedThisFrame)
+        if (isPlayerNearby && !isTransitioning && Keyboard.current != null && Keyboard.current.eKey.wasPressedThisFrame)
         {
             if (!string.IsNullOrEmpty(targetSceneName))
             {
-                Debug.Log(targetSceneName + " 씬으로 이동합니다!");
-                SceneManager.LoadScene(targetSceneName);
+                // 이동 시작 시 팝업 끄기
+                SetActivePopup(false);
+                StartCoroutine(FadeAndLoadScene());
             }
+        }
+    }
+
+    // 텍스트와 배경을 한꺼번에 켜고 끄는 편의 함수
+    private void SetActivePopup(bool active)
+    {
+        if (promptTextUI != null) promptTextUI.gameObject.SetActive(active);
+        if (popupBackgroundUI != null) popupBackgroundUI.gameObject.SetActive(active);
+    }
+
+    IEnumerator FadeAndLoadScene()
+    {
+        isTransitioning = true;
+        float duration = 0.8f;
+        float elapsed = 0;
+
+        while (elapsed < duration)
+        {
+            elapsed += Time.deltaTime;
+            alpha = Mathf.Clamp01(elapsed / duration);
+            yield return null;
+        }
+
+        SceneManager.LoadScene(targetSceneName);
+    }
+
+    private void OnGUI()
+    {
+        if (isTransitioning)
+        {
+            GUI.color = new Color(0, 0, 0, alpha);
+            GUI.DrawTexture(new Rect(0, 0, Screen.width, Screen.height), fadeTexture);
         }
     }
 }
