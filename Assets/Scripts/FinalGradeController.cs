@@ -30,7 +30,9 @@ public sealed class FinalGradeController : MonoBehaviour
         TMP_FontAsset font = MissionHUD.Instance != null ? MissionHUD.Instance.koreanFont : TMP_Settings.defaultFontAsset;
         bool complete = GameProgress.AllComplete;
         string grade = complete ? GameProgress.Grade : "미완료";
-        string score = complete ? GameProgress.TotalScore + " / 300    ·    평균 " + (GameProgress.TotalScore / 3f).ToString("0.0") + " / 100" : "세 연구 미션을 마치면 최종 성적을 확인할 수 있습니다.";
+        string score = complete
+            ? GameProgress.TotalScore + " / 300    ·    평점 " + GameProgress.GradePoint.ToString("0.0") + " / 4.5"
+            : "세 연구 미션을 마치면 최종 성적을 확인할 수 있습니다.";
         string ending = complete ? GameProgress.EndingLine : GameProgress.EndingLine;
 
         Image shade = MakePanel(canvasObject.transform, "Ink wash", new Color32(9, 17, 28, 205), Vector2.zero, new Vector2(1920, 1080));

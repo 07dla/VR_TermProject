@@ -47,7 +47,6 @@ public static class ProfessorCharacterFactory
             return;
         }
         if (original.transform.Find("3D sculpted face · " + style.id) != null) return;
-
         resolvedLitShader = FindProjectLitShader(original);
         if (resolvedLitShader == null)
         {

@@ -54,6 +54,20 @@ public static class GameProgress
         }
     }
 
+    public static float GradePoint
+    {
+        get
+        {
+            switch (Grade)
+            {
+                case "A+": return 4.5f;
+                case "B+": return 3.5f;
+                case "F": return 0f;
+                default: return 0f;
+            }
+        }
+    }
+
     public static string EndingLine
     {
         get
