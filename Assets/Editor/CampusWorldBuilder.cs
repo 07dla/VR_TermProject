@@ -1,0 +1,1000 @@
+#if UNITY_EDITOR
+using System.Collections.Generic;
+using UnityEditor;
+using UnityEditor.SceneManagement;
+using UnityEngine;
+using UnityEngine.SceneManagement;
+using UnityEngine.Rendering;
+using UnityEngine.TextCore.LowLevel;
+using TMPro;
+
+public static class CampusWorldBuilder
+{
+    private const string RootName = "WORLD_ART_GENERATED";
+    private const string MaterialFolder = "Assets/Materials/World";
+    private const string KoreanFontPath = "Assets/Materials/World/FA_AppleGothic_KoreanDynamic.asset";
+    private static readonly Dictionary<string, Material> Mats = new Dictionary<string, Material>();
+    private static TMP_FontAsset KoreanFont;
+
+    [MenuItem("VR Term Project/Build Polished Environments")]
+    public static void BuildAll()
+    {
+        EnsureMaterials();
+        EnsureKoreanFont();
+        BuildHall();
+        BuildSeoLab();
+        BuildLeeLab();
+        BuildOckLab();
+        BuildEndingOffice();
+        AssetDatabase.SaveAssets();
+        EditorBuildSettings.scenes = new[] {
+            new EditorBuildSettingsScene("Assets/Scene/00_Hub_Corridor.unity", true),
+            new EditorBuildSettingsScene("Assets/Scene/01_Stage_Seo.unity", true),
+            new EditorBuildSettingsScene("Assets/Scene/02_Stage_Lee.unity", true),
+            new EditorBuildSettingsScene("Assets/Scene/03_Stage_Ock.unity", true),
+            new EditorBuildSettingsScene("Assets/Scene/04_Ending_Office.unity", true)
+        };
+        Debug.Log("[CampusWorldBuilder] All five game environments have been built.");
+    }
+
+    [MenuItem("VR Term Project/Rebuild Seo Research Lab Only")]
+    public static void RebuildSeoResearchLabOnly()
+    {
+        EnsureMaterials();
+        EnsureKoreanFont();
+        BuildSeoLab();
+        AssetDatabase.SaveAssets();
+        Debug.Log("[CampusWorldBuilder] Rebuilt only the Seo research lab.");
+    }
+
+    private static void EnsureKoreanFont()
+    {
+        KoreanFont = AssetDatabase.LoadAssetAtPath<TMP_FontAsset>(KoreanFontPath);
+        if (KoreanFont != null && KoreanFont.atlasTextures != null && KoreanFont.atlasTextures.Length > 0 && KoreanFont.atlasTextures[0] != null) return;
+        if (KoreanFont != null)
+        {
+            AssetDatabase.DeleteAsset(KoreanFontPath);
+            KoreanFont = null;
+        }
+        Font source = AssetDatabase.LoadAssetAtPath<Font>("Assets/AppleGothic.ttf");
+        if (source == null)
+        {
+            Debug.LogError("AppleGothic.ttf is missing; Korean text cannot be generated.");
+            return;
+        }
+        KoreanFont = TMP_FontAsset.CreateFontAsset(source, 90, 9, GlyphRenderMode.SDFAA, 2048, 2048, AtlasPopulationMode.Dynamic, true);
+        if (KoreanFont == null)
+        {
+            Debug.LogError("Failed to create the dynamic Korean TMP font asset.");
+            return;
+        }
+        KoreanFont.name = "FA_AppleGothic_KoreanDynamic";
+        AssetDatabase.CreateAsset(KoreanFont, KoreanFontPath);
+        if (KoreanFont.material != null) AssetDatabase.AddObjectToAsset(KoreanFont.material, KoreanFontPath);
+        if (KoreanFont.atlasTextures != null)
+            foreach (Texture2D atlas in KoreanFont.atlasTextures)
+                if (atlas != null) AssetDatabase.AddObjectToAsset(atlas, KoreanFontPath);
+        EditorUtility.SetDirty(KoreanFont);
+        AssetDatabase.SaveAssets();
+    }
+
+    private static void EnsureMaterials()
+    {
+        if (!AssetDatabase.IsValidFolder(MaterialFolder)) AssetDatabase.CreateFolder("Assets/Materials", "World");
+        Mats.Clear();
+        AddMat("Midnight", new Color32(24, 39, 58, 255), 0.22f);
+        AddMat("Blue", new Color32(27, 89, 145, 255), 0.24f);
+        AddMat("BlueLight", new Color32(83, 157, 204, 255), 0.2f, new Color(0.08f, 0.2f, 0.34f));
+        AddMat("Ivory", new Color32(226, 220, 204, 255), 0.15f);
+        AddMat("WarmWhite", new Color32(246, 242, 231, 255), 0.12f);
+        AddMat("Concrete", new Color32(163, 169, 165, 255), 0.2f);
+        AddMat("Terrazzo", new Color32(194, 190, 177, 255), 0.2f);
+        AddMat("Oak", new Color32(137, 94, 59, 255), 0.28f);
+        AddMat("OakLight", new Color32(180, 134, 88, 255), 0.26f);
+        AddMat("Brass", new Color32(193, 155, 82, 255), 0.65f);
+        AddMat("BlackMetal", new Color32(44, 51, 56, 255), 0.72f);
+        AddMat("GlassBlue", new Color32(80, 146, 177, 180), 0.68f);
+        AddMat("Paper", new Color32(244, 239, 220, 255), 0.05f);
+        AddMat("Coral", new Color32(208, 107, 82, 255), 0.1f);
+        AddMat("Green", new Color32(80, 119, 91, 255), 0.16f);
+        AddMat("Screen", new Color32(35, 62, 76, 255), 0.35f, new Color(0.03f, 0.14f, 0.19f));
+        AddMat("Can", new Color32(53, 125, 88, 255), 0.5f);
+        AddMat("UsbGold", new Color32(218, 177, 68, 255), 0.72f, new Color(0.18f, 0.12f, 0.02f));
+        AddMat("UsbBlue", new Color32(48, 100, 149, 255), 0.55f);
+        AddMat("UsbRed", new Color32(164, 66, 59, 255), 0.48f);
+        AddMat("Whiteboard", new Color32(231, 235, 228, 255), 0.24f);
+        AddMat("ProfessorSkin", new Color32(220, 174, 151, 255), 0.18f);
+        AddMat("ProfessorSuitSeo", new Color32(36, 43, 57, 255), 0.34f);
+        AddMat("ProfessorSuitLee", new Color32(45, 52, 49, 255), 0.26f);
+        AddMat("ProfessorSuitOck", new Color32(59, 61, 62, 255), 0.24f);
+        AddMat("ProfessorHairSeo", new Color32(145, 137, 124, 255), 0.22f);
+        AddMat("ProfessorHairHighlightSeo", new Color32(181, 171, 153, 255), 0.25f);
+        AddMat("ProfessorHairLee", new Color32(27, 29, 28, 255), 0.1f);
+        AddMat("ProfessorHairOck", new Color32(117, 118, 116, 255), 0.16f);
+        AddMat("ProfessorShirt", new Color32(239, 239, 231, 255), 0.12f);
+        AddMat("ProfessorTieSeo", new Color32(61, 44, 71, 255), 0.22f);
+        AddMat("ProfessorTieLee", new Color32(38, 50, 68, 255), 0.22f);
+        AddMat("ProfessorTieOck", new Color32(91, 51, 57, 255), 0.2f);
+        AddMat("ProfessorEyeWhite", new Color32(245, 239, 226, 255), 0.12f);
+        AddMat("ProfessorEye", new Color32(67, 76, 72, 255), 0.12f);
+        AddMat("ProfessorFaceShadow", new Color32(137, 91, 80, 255), 0.12f);
+        AddMat("ProfessorLip", new Color32(151, 91, 87, 255), 0.12f);
+        AddMat("ProfessorGlasses", new Color32(147, 119, 79, 255), 0.78f);
+    }
+
+    private static void AddMat(string name, Color color, float smoothness, Color? emission = null)
+    {
+        string path = MaterialFolder + "/M_" + name + ".mat";
+        Material mat = AssetDatabase.LoadAssetAtPath<Material>(path);
+        Shader shader = Shader.Find("Universal Render Pipeline/Lit");
+        if (shader == null) shader = Shader.Find("Standard");
+        if (mat == null)
+        {
+            mat = new Material(shader) { name = "M_" + name };
+            AssetDatabase.CreateAsset(mat, path);
+        }
+        mat.shader = shader;
+        if (mat.HasProperty("_BaseColor")) mat.SetColor("_BaseColor", color); else mat.color = color;
+        if (mat.HasProperty("_Smoothness")) mat.SetFloat("_Smoothness", smoothness);
+        if (emission.HasValue && mat.HasProperty("_EmissionColor"))
+        {
+            mat.EnableKeyword("_EMISSION");
+            mat.SetColor("_EmissionColor", emission.Value);
+        }
+        EditorUtility.SetDirty(mat);
+        Mats[name] = mat;
+    }
+
+    private static GameObject NewRoot(string scenePath)
+    {
+        Scene scene = EditorSceneManager.OpenScene(scenePath, OpenSceneMode.Single);
+        GameObject old = GameObject.Find(RootName);
+        if (old != null) Object.DestroyImmediate(old);
+        GameObject root = new GameObject(RootName);
+        SceneManager.MoveGameObjectToScene(root, scene);
+        return root;
+    }
+
+    private static void Save(string path, GameObject root)
+    {
+        Scene scene = root.scene;
+        ConfigureScene(scene.name.Contains("Stage") ? 0.55f : 0.72f);
+        EditorSceneManager.MarkSceneDirty(scene);
+        EditorSceneManager.SaveScene(scene, path);
+    }
+
+    private static void ConfigureScene(float ambient)
+    {
+        RenderSettings.ambientMode = AmbientMode.Flat;
+        RenderSettings.ambientLight = new Color(ambient, ambient * 0.95f, ambient * 0.86f);
+        RenderSettings.ambientIntensity = 1f;
+        RenderSettings.fog = true;
+        RenderSettings.fogColor = new Color(0.68f, 0.70f, 0.69f);
+        RenderSettings.fogMode = FogMode.ExponentialSquared;
+        RenderSettings.fogDensity = 0.006f;
+    }
+
+    private static void BuildHall()
+    {
+        const string path = "Assets/Scene/00_Hub_Corridor.unity";
+        GameObject root = NewRoot(path);
+        GameObject trim = Group(root, "Architecture · Warm stone and campus blue");
+        Box(trim, "Ceiling soffit", new Vector3(0, 4.55f, 0), new Vector3(9.9f, 0.18f, 30f), "Ivory");
+        Box(trim, "Continuous navy dado · left", new Vector3(-3.91f, 0.43f, 0), new Vector3(0.10f, 0.86f, 29.8f), "Midnight");
+        Box(trim, "Continuous navy dado · right", new Vector3(3.91f, 0.43f, 0), new Vector3(0.10f, 0.86f, 29.8f), "Midnight");
+        Box(trim, "Brass reveal · left", new Vector3(-3.84f, 0.91f, 0), new Vector3(0.025f, 0.025f, 29.7f), "Brass");
+        Box(trim, "Brass reveal · right", new Vector3(3.84f, 0.91f, 0), new Vector3(0.025f, 0.025f, 29.7f), "Brass");
+        Box(trim, "Runner", new Vector3(0, 0.061f, 0), new Vector3(2.25f, 0.025f, 29.7f), "Blue");
+        for (int z = -13; z <= 13; z += 2)
+        {
+            Box(trim, "Terrazzo joint", new Vector3(0, 0.078f, z), new Vector3(9.8f, 0.006f, 0.018f), "Ivory");
+            Box(trim, "Ceiling light housing", new Vector3(0, 4.42f, z), new Vector3(1.35f, 0.035f, 0.62f), "WarmWhite");
+            Box(trim, "Ceiling light diffuser", new Vector3(0, 4.395f, z), new Vector3(1.20f, 0.012f, 0.47f), "BlueLight");
+        }
+        AddPointLight(trim, "Warm ceiling wash", new Vector3(0, 3.9f, 0), new Color(1f, 0.87f, 0.68f), 2.0f, 8f);
+        AddPointLight(trim, "Cool corridor fill", new Vector3(0, 3.8f, 9), new Color(0.62f, 0.78f, 1f), 1.2f, 7f);
+        AddPointLight(trim, "Warm corridor fill", new Vector3(0, 3.8f, -9), new Color(1f, 0.78f, 0.56f), 1.2f, 7f);
+
+        SidePlaque(root, -1, -4, "01", "서정일 교수 연구실", "규격과 정리정돈 · 난이도 ★★★", "기초설계", "Blue");
+        SidePlaque(root, -1, 4, "02", "이양민 교수 연구실", "메일 확인 · 난이도 ★★★★", "컴퓨터구조", "Coral");
+        SidePlaque(root, 1, -4, "03", "옥수열 교수 연구실", "잃어버린 연구 데이터 · 난이도 ★★", "자료구조", "Green");
+        SidePlaque(root, 1, 4, "04", "학과사무실", "최종 성적 확인", "CSE OFFICE", "Brass");
+        WallPoster(root, -1, -10.8f, "DONG-A UNIVERSITY", "컴퓨터공학과 · 2026학년도 2학기\n연구실 안전 수칙 / 세미나 일정 / 학과 공지", "Blue");
+        WallPoster(root, 1, 9.2f, "CSE STUDENT UNION", "학우 여러분, 이번 주 세미나에 초대합니다\n졸업작품 전시 · 코딩 클리닉 · 야식 모임", "Coral");
+        AddVendingMachine(root, new Vector3(-3.52f, 0, 11.2f));
+        AddBench(root, new Vector3(3.45f, 0, -10.8f), -90f);
+        AddPlant(root, new Vector3(3.38f, 0, 12.4f));
+        AddPlant(root, new Vector3(-3.4f, 0, -12.8f));
+        AddFireCabinet(root, new Vector3(3.87f, 1.15f, 0.2f));
+        ConfigureHallEnd();
+        AddHallCameraAndController();
+        Save(path, root);
+    }
+
+    private static void SidePlaque(GameObject root, int side, float z, string number, string title, string subtitle, string course, string accent)
+    {
+        float x = side < 0 ? -3.78f : 3.78f;
+        float yaw = side < 0 ? 90f : -90f;
+        Vector3 pos = new Vector3(x, 2.05f, z);
+        GameObject board = Box(Group(root, "Door identity · " + number), "Enamel plaque", pos, new Vector3(0.065f, 0.72f, 2.35f), "Midnight");
+        Box(board.transform.parent.gameObject, "Plaque blue accent", pos + new Vector3(side * -0.043f, 0, 0.95f), new Vector3(0.035f, 0.72f, 0.08f), accent);
+        Text(board.transform.parent.gameObject, "Office title", title, pos + new Vector3(side * -0.047f, 0.14f, 0), yaw, 0.30f, "WarmWhite", TextAlignmentOptions.Center);
+        Text(board.transform.parent.gameObject, "Office course", course + "   /   " + number, pos + new Vector3(side * -0.05f, -0.02f, 0), yaw, 0.18f, "Brass", TextAlignmentOptions.Center);
+        Text(board.transform.parent.gameObject, "Office descriptor", subtitle, pos + new Vector3(side * -0.05f, -0.20f, 0), yaw, 0.115f, "Paper", TextAlignmentOptions.Center);
+        // A small readiness meter ties the plaques into the game premise.
+        for (int i = 0; i < 5; i++) Box(board.transform.parent.gameObject, "Affinity pip " + i,
+            pos + new Vector3(side * -0.055f, -0.30f, -0.68f + i * 0.22f), new Vector3(0.035f, 0.045f, 0.16f), i < 2 ? accent : "BlackMetal");
+    }
+
+    private static void WallPoster(GameObject root, int side, float z, string heading, string copy, string accent)
+    {
+        float x = side < 0 ? -3.86f : 3.86f;
+        float yaw = side < 0 ? 90f : -90f;
+        Vector3 p = new Vector3(x, 2.05f, z);
+        GameObject g = Group(root, "Student noticeboard · " + heading);
+        Box(g, "Noticeboard frame", p, new Vector3(0.08f, 1.38f, 2.65f), "Oak");
+        Box(g, "Noticeboard felt", p + new Vector3(-side * 0.045f, 0, 0), new Vector3(0.025f, 1.24f, 2.5f), "Paper");
+        Box(g, "Header stripe", p + new Vector3(-side * 0.068f, 0.44f, 0), new Vector3(0.02f, 0.26f, 2.45f), accent);
+        Text(g, "Notice header", heading, p + new Vector3(-side * 0.085f, 0.42f, 0), yaw, 0.28f, "WarmWhite", TextAlignmentOptions.Center);
+        Text(g, "Notice content", copy, p + new Vector3(-side * 0.075f, -0.12f, 0), yaw, 0.15f, "Midnight", TextAlignmentOptions.Center);
+        for (int i = 0; i < 3; i++) Box(g, "Pinned paper " + i, p + new Vector3(-side * 0.067f, -0.42f, -0.76f + i * 0.72f), new Vector3(0.015f, 0.28f, 0.55f), i == 1 ? "BlueLight" : "Ivory");
+    }
+
+    private static void ConfigureHallEnd()
+    {
+        GameObject endDoor = GameObject.Find("Door_Ending");
+        if (endDoor != null)
+        {
+            endDoor.transform.position = new Vector3(0, 1.5f, 14.78f);
+            endDoor.transform.localScale = new Vector3(2.35f, 3f, 0.2f);
+            BoxCollider[] colliders = endDoor.GetComponents<BoxCollider>();
+            foreach (BoxCollider c in colliders)
+            {
+                if (c.isTrigger) { c.center = Vector3.zero; c.size = new Vector3(1.8f, 2.6f, 2.0f); }
+                else { c.center = Vector3.zero; c.size = Vector3.one; }
+            }
+            SceneChange change = endDoor.GetComponent<SceneChange>();
+            if (change != null) { change.promptMessage = "[E] 학과사무실에서 최종 성적 확인"; change.requiresAllMissions = true; }
+        }
+        GameObject front = GameObject.Find("Wall_Front");
+        if (front != null)
+        {
+            front.transform.position = new Vector3(-2.65f, 1.5f, 15f);
+            front.transform.localScale = new Vector3(2.7f, 5f, 0.2f);
+            GameObject rightSegment = Box(GameObject.Find(RootName), "Hall end wall · right segment", new Vector3(2.65f, 1.5f, 15f), new Vector3(2.7f, 5f, 0.2f), "Ivory");
+            rightSegment.AddComponent<BoxCollider>();
+        }
+        GameObject oldWindow = GameObject.Find("Window"); if (oldWindow != null) oldWindow.SetActive(false);
+        GameObject art = GameObject.Find(RootName);
+        Box(art, "End portal surround", new Vector3(0, 1.5f, 14.83f), new Vector3(2.65f, 3.15f, 0.08f), "Oak");
+        Box(art, "End portal canopy", new Vector3(0, 3.35f, 14.68f), new Vector3(2.95f, 0.12f, 0.48f), "Blue");
+        Text(art, "Department office portal", "CSE  ·  학과사무실", new Vector3(0, 3.38f, 14.40f), 0, 0.24f, "WarmWhite", TextAlignmentOptions.Center);
+    }
+
+    private static void AddHallCameraAndController()
+    {
+        Camera cam = Camera.main;
+        if (cam == null) return;
+        cam.transform.position = new Vector3(0, 1.62f, -12.4f);
+        cam.transform.rotation = Quaternion.identity;
+        cam.fieldOfView = 72f;
+        cam.nearClipPlane = 0.06f;
+        PlayerMove movement = cam.GetComponent<PlayerMove>();
+        if (movement == null) movement = cam.gameObject.AddComponent<PlayerMove>();
+        CharacterController cc = cam.GetComponent<CharacterController>();
+        if (cc == null) cc = cam.gameObject.AddComponent<CharacterController>();
+        cc.height = 1.72f; cc.radius = 0.28f; cc.center = new Vector3(0, -0.78f, 0); cc.stepOffset = 0.3f;
+        Rigidbody rb = cam.GetComponent<Rigidbody>(); if (rb != null) Object.DestroyImmediate(rb);
+        SphereCollider sphere = cam.GetComponent<SphereCollider>(); if (sphere != null) Object.DestroyImmediate(sphere);
+        cam.tag = "MainCamera";
+    }
+
+    private static void BuildSeoLab()
+    {
+        GameObject root = NewRoot("Assets/Scene/01_Stage_Seo.unity");
+        BuildLabShell(root, "서정일 교수 연구실 · 정밀 실험실", "Blue");
+        Desk(root, new Vector3(0, 0, 1.2f), "Main workbench", "OakLight");
+        Desk(root, new Vector3(-3.35f, 0, 2.0f), "Reference desk", "Oak");
+        AddProfessor(root, "mesh_office_m_boss01.fbx", new Vector3(0, 0, 3.35f), "서정일 교수님");
+        AddNameplate(root, new Vector3(0, 1.10f, 1.82f), "서정일  /  연구 기본기");
+        OfficeChair(root, new Vector3(0, 0, 4.25f), "Advisor chair");
+        Shelf(root, new Vector3(4.55f, 0, 3.1f), "File archive", 5);
+        Whiteboard(root, new Vector3(-4.95f, 2.35f, 1.1f), 90f, "LAB STANDARD OPERATING PROCEDURE", "01  LABEL EACH SAMPLE\n02  ALIGN TO THE GRID\n03  RETURN TO STORAGE");
+        AddLaptop(root, new Vector3(0, 1.1f, 0.65f), "SCREEN");
+        AddMicroscope(root, new Vector3(-1.4f, 1.1f, 1.5f));
+        AddFlask(root, new Vector3(-0.65f, 1.1f, 1.65f), "BlueLight");
+        AddPaperStack(root, new Vector3(1.45f, 1.1f, 1.45f), 3);
+        AddMug(root, new Vector3(2.15f, 1.1f, 0.65f));
+        AddClock(root, new Vector3(0, 3.75f, 6.72f));
+        AddRoomPlant(root, new Vector3(4.7f, 0, -3.1f));
+        // Six distinct props begin in visible disarray between the workbench, floor edge and archive desk.
+        AddArrangementItem(root, "현미경", new Vector3(-3.8f, 0.08f, -0.4f), "microscope");
+        AddArrangementItem(root, "시약 샘플", new Vector3(3.45f, 0.08f, -1.8f), "sample");
+        AddArrangementItem(root, "논문 정리함", new Vector3(3.55f, 0.08f, 4.2f), "archive");
+        AddArrangementItem(root, "커피잔", new Vector3(-4.3f, 0.08f, 4.3f), "mug");
+        AddArrangementItem(root, "실험 기록지", new Vector3(4.25f, 0.08f, 0.0f), "papers");
+        AddArrangementItem(root, "버니어 캘리퍼스", new Vector3(-4.1f, 0.08f, 1.1f), "caliper");
+        string[] itemIds = { "현미경", "시약 샘플", "논문 정리함", "커피잔", "실험 기록지", "버니어 캘리퍼스" };
+        for (int i = 0; i < itemIds.Length; i++)
+            AddPlacementMarker(root, itemIds[i], new Vector3(-1.30f + i * 0.52f, 1.02f, 1.25f));
+        GameObject mission = new GameObject("Mission · Order and alignment"); mission.transform.SetParent(root.transform, false); mission.AddComponent<OrderAndAlignmentMission>();
+        StageTimer oldTimer = Object.FindFirstObjectByType<StageTimer>(); if (oldTimer != null) Object.DestroyImmediate(oldTimer);
+        AddRoomCamera("01_Stage_Seo");
+        Save("Assets/Scene/01_Stage_Seo.unity", root);
+    }
+
+    private static void BuildLeeLab()
+    {
+        GameObject root = NewRoot("Assets/Scene/02_Stage_Lee.unity");
+        BuildLabShell(root, "이양민 교수 연구실 · 심야 컴퓨팅 랩", "Coral");
+        Desk(root, new Vector3(0.2f, 0, 0.9f), "Multi-monitor workstation", "Midnight");
+        Desk(root, new Vector3(-3.4f, 0, 2.5f), "Graduate desk", "Oak");
+        AddProfessor(root, "mesh_office_m_it01.fbx", new Vector3(0.2f, 0, 3.15f), "이양민 교수님");
+        AddNameplate(root, new Vector3(0.2f, 1.10f, 1.55f), "이양민  /  메일 확인했나?");
+        OfficeChair(root, new Vector3(0.2f, 0, 4.2f), "Advisor chair");
+        Shelf(root, new Vector3(4.6f, 0, 3.2f), "Paper overflow", 3);
+        Whiteboard(root, new Vector3(-4.95f, 2.25f, 1.0f), 90f, "INBOX  148   /   DEADLINES  07", "메일 확인했나?\n초안 수정 → 오타 정리 → 답장\n마감 23:59 (어제)");
+        for (int i = 0; i < 3; i++) AddMonitor(root, new Vector3(-1.25f + i * 1.2f, 1.25f, 0.1f), i);
+        AddPaperStack(root, new Vector3(-0.5f, 1.1f, 1.35f), 5);
+        AddPaperStack(root, new Vector3(2.15f, 1.1f, 1.75f), 4);
+        AddCan(root, new Vector3(1.35f, 1.1f, 0.45f));
+        AddCan(root, new Vector3(-2.8f, 0.03f, 2.8f));
+        Refrigerator(root, new Vector3(4.55f, 0, -2.8f));
+        AddWallClock(root, new Vector3(0, 3.75f, 6.72f));
+        AddRoomPlant(root, new Vector3(-4.65f, 0, -3.1f));
+        GameObject mission = new GameObject("Mission · Energy and rapid replies"); mission.transform.SetParent(root.transform, false); mission.AddComponent<LateNightMailMission>();
+        AddRoomCamera("02_Stage_Lee");
+        Save("Assets/Scene/02_Stage_Lee.unity", root);
+    }
+
+    private static void BuildOckLab()
+    {
+        GameObject root = NewRoot("Assets/Scene/03_Stage_Ock.unity");
+        BuildLabShell(root, "옥수열 교수 연구실 · 연구 데이터 보관실", "Green");
+        Desk(root, new Vector3(0.3f, 0, 1.0f), "Research desk", "Oak");
+        AddProfessor(root, "mesh_office_m_accountant01.fbx", new Vector3(0.3f, 0, 3.15f), "옥수열 교수님");
+        AddNameplate(root, new Vector3(0.3f, 1.10f, 1.4f), "옥수열  /  학회 발표 D–1");
+        OfficeChair(root, new Vector3(0.3f, 0, 4.2f), "Advisor chair");
+        Shelf(root, new Vector3(-4.6f, 0, 2.4f), "Archive A", 6);
+        Shelf(root, new Vector3(4.6f, 0, 2.4f), "Archive B", 6);
+        Whiteboard(root, new Vector3(0, 2.35f, 6.72f), 0f, "INTERNATIONAL CONFERENCE · T–01:00", "발표 자료 최종 확인\n연구 데이터 USB 분실\n마지막 기억: 책상 근처");
+        AddLaptop(root, new Vector3(0.5f, 1.1f, 0.5f), "CONFERENCE FINAL");
+        AddPaperStack(root, new Vector3(-1.35f, 1.1f, 1.3f), 5);
+        AddPaperStack(root, new Vector3(2.1f, 1.1f, 1.55f), 3);
+        AddBoxStack(root, new Vector3(2.9f, 0, 3.0f));
+        AddUSB(root, new Vector3(-2.4f, 0.06f, 1.2f), "UsbBlue", "영화가 들어있는 USB", false);
+        AddUSB(root, new Vector3(2.65f, 1.12f, 1.2f), "UsbRed", "텅 빈 USB", false);
+        AddUSB(root, new Vector3(-3.2f, 0.05f, 3.1f), "UsbGold", "동아대 황금 연구 USB", true);
+        AddRoomPlant(root, new Vector3(0, 0, -3.8f));
+        GameObject mission = new GameObject("Mission · Lost conference USB"); mission.transform.SetParent(root.transform, false); mission.AddComponent<LostUSBMission>();
+        AddRoomCamera("03_Stage_Ock");
+        Save("Assets/Scene/03_Stage_Ock.unity", root);
+    }
+
+    private static void BuildEndingOffice()
+    {
+        GameObject root = NewRoot("Assets/Scene/04_Ending_Office.unity");
+        BuildLabShell(root, "컴퓨터공학과 학과사무실", "Brass");
+        Desk(root, new Vector3(0, 0, 1.3f), "Reception counter", "OakLight");
+        AddMonitor(root, new Vector3(0, 1.2f, 0.6f), 0);
+        Text(root, "Final grade board", "2026학년도 2학기 최종성적표", new Vector3(0, 2.4f, 6.67f), 0, 0.36f, "Midnight", TextAlignmentOptions.Center);
+        EditorBuildSettings.scenes = new[] {
+            new EditorBuildSettingsScene("Assets/Scene/00_Hub_Corridor.unity", true),
+            new EditorBuildSettingsScene("Assets/Scene/01_Stage_Seo.unity", true),
+            new EditorBuildSettingsScene("Assets/Scene/02_Stage_Lee.unity", true),
+            new EditorBuildSettingsScene("Assets/Scene/03_Stage_Ock.unity", true),
+            new EditorBuildSettingsScene("Assets/Scene/04_Ending_Office.unity", true)
+        };
+        Whiteboard(root, new Vector3(-4.95f, 2.3f, 2.2f), 90f, "DEPARTMENT OF COMPUTER ENGINEERING", "성적 확인 창구\n졸업 / 장학 / 대학원 상담");
+        Shelf(root, new Vector3(4.5f, 0, 2.6f), "Award archive", 4);
+        AddRoomPlant(root, new Vector3(-4.5f, 0, -3.2f));
+        GameObject hud = new GameObject("HUD · Final transcript"); hud.transform.SetParent(root.transform, false); hud.AddComponent<MissionHUD>().koreanFont = KoreanFont;
+        GameObject results = new GameObject("Final grade controller"); results.transform.SetParent(root.transform, false); results.AddComponent<FinalGradeController>();
+        AddRoomCamera("04_Ending_Office");
+        Save("Assets/Scene/04_Ending_Office.unity", root);
+    }
+
+    private static void BuildLabShell(GameObject root, string title, string accent)
+    {
+        GameObject shell = Group(root, "Architecture · " + title);
+        GameObject floor = Box(shell, "Polished floor", new Vector3(0, -0.12f, 0.5f), new Vector3(11.6f, 0.24f, 14.4f), "Terrazzo");
+        floor.AddComponent<BoxCollider>();
+        Box(shell, "Area rug", new Vector3(0, 0.012f, 1.0f), new Vector3(7.8f, 0.025f, 8.4f), "Ivory");
+        GameObject back = Box(shell, "Back wall", new Vector3(0, 2.25f, 7.55f), new Vector3(11.6f, 4.5f, 0.25f), "WarmWhite"); back.AddComponent<BoxCollider>();
+        GameObject left = Box(shell, "Left wall", new Vector3(-5.8f, 2.25f, 0.5f), new Vector3(0.25f, 4.5f, 14.2f), "Ivory"); left.AddComponent<BoxCollider>();
+        GameObject right = Box(shell, "Right wall", new Vector3(5.8f, 2.25f, 0.5f), new Vector3(0.25f, 4.5f, 14.2f), "Ivory"); right.AddComponent<BoxCollider>();
+        Box(shell, "Ceiling", new Vector3(0, 4.55f, 0.5f), new Vector3(11.6f, 0.18f, 14.4f), "WarmWhite");
+        Box(shell, "Back wall color band", new Vector3(0, 3.85f, 7.38f), new Vector3(11.35f, 0.11f, 0.04f), accent);
+        Box(shell, "Left baseboard", new Vector3(-5.64f, 0.18f, 0.5f), new Vector3(0.055f, 0.36f, 14.0f), "Oak");
+        Box(shell, "Right baseboard", new Vector3(5.64f, 0.18f, 0.5f), new Vector3(0.055f, 0.36f, 14.0f), "Oak");
+        Box(shell, "Large interior window", new Vector3(5.62f, 2.85f, -1.7f), new Vector3(0.06f, 2.2f, 3.7f), "GlassBlue");
+        for (int x = -4; x <= 4; x += 2)
+            Box(shell, "Ceiling light diffuser", new Vector3(x, 4.43f, 1.0f), new Vector3(0.8f, 0.025f, 2.6f), "WarmWhite");
+        AddPointLight(shell, "Key · warm practical", new Vector3(0, 3.8f, 1f), new Color(1f, 0.85f, 0.67f), 2.8f, 9f);
+        AddPointLight(shell, "Fill · soft daylight", new Vector3(4.5f, 3.2f, -2f), new Color(0.68f, 0.82f, 1f), 1.1f, 8f);
+        Text(shell, "Room title", title, new Vector3(0, 3.35f, 7.37f), 0, 0.24f, "Midnight", TextAlignmentOptions.Center);
+        AddDoorFrame(shell, new Vector3(0, 1.4f, -6.55f));
+        GameObject exit = new GameObject("Exit to corridor · E"); exit.transform.SetParent(shell.transform, true); exit.transform.position = new Vector3(0, 1.3f, -5.85f);
+        BoxCollider trigger = exit.AddComponent<BoxCollider>(); trigger.isTrigger = true; trigger.size = new Vector3(2.4f, 2.6f, 1.6f);
+        SceneChange change = exit.AddComponent<SceneChange>(); change.targetSceneName = "00_Hub_Corridor"; change.promptMessage = "[E] 복도로 돌아가기";
+        GameObject hud = new GameObject("HUD · Mission interface"); hud.transform.SetParent(root.transform, false); hud.AddComponent<MissionHUD>().koreanFont = KoreanFont;
+    }
+
+    private static GameObject Group(GameObject parent, string name)
+    {
+        GameObject g = new GameObject(name); g.transform.SetParent(parent.transform, false); return g;
+    }
+
+    private static GameObject Box(GameObject parent, string name, Vector3 pos, Vector3 size, string matName)
+    {
+        GameObject g = GameObject.CreatePrimitive(PrimitiveType.Cube);
+        g.name = name; g.transform.SetParent(parent.transform, true); g.transform.position = pos; g.transform.localScale = size;
+        Renderer r = g.GetComponent<Renderer>(); r.sharedMaterial = Mats[matName]; r.shadowCastingMode = ShadowCastingMode.On;
+        Collider c = g.GetComponent<Collider>(); if (c != null) Object.DestroyImmediate(c);
+        return g;
+    }
+
+    private static GameObject Cylinder(GameObject parent, string name, Vector3 pos, Vector3 size, string matName)
+    {
+        GameObject g = GameObject.CreatePrimitive(PrimitiveType.Cylinder);
+        g.name = name; g.transform.SetParent(parent.transform, true); g.transform.position = pos; g.transform.localScale = size;
+        g.GetComponent<Renderer>().sharedMaterial = Mats[matName];
+        Collider c = g.GetComponent<Collider>(); if (c != null) Object.DestroyImmediate(c);
+        return g;
+    }
+
+    private static void Text(GameObject parent, string name, string content, Vector3 pos, float yaw, float size, string color, TextAlignmentOptions align)
+    {
+        GameObject g = new GameObject(name); g.transform.SetParent(parent.transform, true); g.transform.position = pos; g.transform.rotation = Quaternion.Euler(0, yaw, 0); g.transform.localScale = Vector3.one * 0.1f;
+        TextMeshPro tmp = g.AddComponent<TextMeshPro>();
+        if (KoreanFont != null) tmp.font = KoreanFont;
+        tmp.text = content; tmp.fontSize = size * 100f; tmp.color = Mats[color].color; tmp.alignment = align; tmp.textWrappingMode = TextWrappingModes.Normal; tmp.rectTransform.sizeDelta = new Vector2(20f, 8f); tmp.richText = true;
+    }
+
+    private static void AddPointLight(GameObject parent, string name, Vector3 pos, Color color, float intensity, float range)
+    {
+        GameObject g = new GameObject(name); g.transform.SetParent(parent.transform, true); g.transform.position = pos;
+        Light l = g.AddComponent<Light>(); l.type = LightType.Point; l.color = color; l.intensity = intensity; l.range = range; l.shadows = LightShadows.Soft;
+    }
+
+    private static void AddDoorFrame(GameObject root, Vector3 p)
+    {
+        Box(root, "Door surround", p + new Vector3(0, 0.1f, 0), new Vector3(2.7f, 2.9f, 0.12f), "Oak");
+        Box(root, "Door leaf", p + new Vector3(0, 0.1f, 0.075f), new Vector3(2.42f, 2.68f, 0.08f), "Midnight");
+        Box(root, "Door vision panel", p + new Vector3(0, 0.72f, 0.13f), new Vector3(1.8f, 0.78f, 0.02f), "GlassBlue");
+        Cylinder(root, "Door handle", p + new Vector3(0.91f, 0.05f, 0.15f), new Vector3(0.045f, 0.045f, 0.045f), "Brass");
+    }
+
+    private static void Desk(GameObject root, Vector3 p, string name, string topMat)
+    {
+        GameObject d = Group(root, name);
+        Box(d, "Desk top", p + new Vector3(0, 1.02f, 0), new Vector3(3.2f, 0.14f, 1.45f), topMat);
+        Box(d, "Desk modesty panel", p + new Vector3(0, 0.62f, 0.58f), new Vector3(2.9f, 0.66f, 0.10f), "Oak");
+        for (int x = -1; x <= 1; x += 2) for (int z = -1; z <= 1; z += 2)
+            Box(d, "Desk leg", p + new Vector3(x * 1.42f, 0.47f, z * 0.58f), new Vector3(0.09f, 0.94f, 0.09f), "BlackMetal");
+        Box(d, "Desk drawer", p + new Vector3(-0.95f, 0.78f, 0.2f), new Vector3(0.68f, 0.33f, 0.62f), "OakLight");
+        Box(d, "Desk drawer pull", p + new Vector3(-0.95f, 0.81f, -0.12f), new Vector3(0.22f, 0.035f, 0.035f), "Brass");
+    }
+
+    private static void Shelf(GameObject root, Vector3 p, string name, int levels)
+    {
+        GameObject g = Group(root, name);
+        for (int x = -1; x <= 1; x += 2) Box(g, "Shelf upright", p + new Vector3(x * 0.82f, 1.35f, 0), new Vector3(0.10f, 2.7f, 0.55f), "Oak");
+        for (int i = 0; i < levels; i++)
+        {
+            float y = 0.2f + i * 0.48f;
+            Box(g, "Shelf board", p + new Vector3(0, y, 0), new Vector3(1.75f, 0.08f, 0.65f), "OakLight");
+            for (int b = 0; b < 3; b++) Box(g, "Indexed research binder", p + new Vector3(-0.55f + b * 0.52f, y + 0.22f, 0.04f), new Vector3(0.39f, 0.36f, 0.38f), b == 1 ? "Blue" : "Green");
+        }
+    }
+
+    private static void Whiteboard(GameObject root, Vector3 p, float yaw, string heading, string copy)
+    {
+        Quaternion rot = Quaternion.Euler(0, yaw, 0);
+        GameObject frame = Box(root, "Research whiteboard frame", p, new Vector3(3.1f, 1.45f, 0.12f), "BlackMetal"); frame.transform.rotation = rot;
+        GameObject surface = Box(root, "Research whiteboard surface", p + rot * new Vector3(0, 0, -0.075f), new Vector3(2.92f, 1.27f, 0.025f), "Whiteboard"); surface.transform.rotation = rot;
+        Text(root, "Whiteboard heading", heading, p + rot * new Vector3(0, 0.35f, -0.10f), yaw, 0.16f, "Blue", TextAlignmentOptions.Center);
+        Text(root, "Whiteboard notes", copy, p + rot * new Vector3(0, -0.12f, -0.10f), yaw, 0.14f, "Midnight", TextAlignmentOptions.Center);
+    }
+
+    private static void AddArrangementItem(GameObject root, string itemId, Vector3 p, string kind)
+    {
+        GameObject item = Group(root, "Draggable item · " + itemId); item.transform.position = p;
+        BoxCollider collider = item.AddComponent<BoxCollider>(); collider.size = new Vector3(0.8f, 0.8f, 0.8f);
+        ArrangementItem data = item.AddComponent<ArrangementItem>(); data.itemId = itemId;
+        if (kind == "microscope")
+        {
+            Cylinder(item, "Microscope weighted base", p + new Vector3(0, 0.05f, 0), new Vector3(0.34f, 0.06f, 0.28f), "BlackMetal");
+            Box(item, "Microscope column", p + new Vector3(0, 0.34f, 0), new Vector3(0.07f, 0.52f, 0.08f), "Blue");
+            Cylinder(item, "Microscope eyepiece", p + new Vector3(0, 0.62f, 0.05f), new Vector3(0.09f, 0.15f, 0.09f), "BlackMetal");
+        }
+        else if (kind == "sample")
+        {
+            Cylinder(item, "Sample vial body", p + new Vector3(0, 0.16f, 0), new Vector3(0.19f, 0.16f, 0.19f), "BlueLight");
+            Cylinder(item, "Sample vial neck", p + new Vector3(0, 0.36f, 0), new Vector3(0.07f, 0.07f, 0.07f), "GlassBlue");
+            Cylinder(item, "Sample vial cap", p + new Vector3(0, 0.44f, 0), new Vector3(0.11f, 0.04f, 0.11f), "Brass");
+        }
+        else if (kind == "mug")
+        {
+            Cylinder(item, "Ceramic mug body", p + new Vector3(0, 0.22f, 0), new Vector3(0.24f, 0.22f, 0.24f), "WarmWhite");
+            Cylinder(item, "Coffee surface", p + new Vector3(0, 0.435f, 0), new Vector3(0.19f, 0.012f, 0.19f), "Oak");
+            Cylinder(item, "Mug foot", p + new Vector3(0, 0.018f, 0), new Vector3(0.19f, 0.025f, 0.19f), "WarmWhite");
+            for (int i = 0; i < 8; i++)
+            {
+                float a = i * Mathf.PI * 2f / 8f;
+                Cylinder(item, "Mug handle segment", p + new Vector3(0.24f + Mathf.Cos(a) * 0.09f, 0.22f + Mathf.Sin(a) * 0.12f, 0), new Vector3(0.035f, 0.055f, 0.035f), "WarmWhite");
+            }
+        }
+        else if (kind == "papers")
+        {
+            for (int i = 0; i < 7; i++)
+            {
+                GameObject sheet = Box(item, "Loose experiment sheet " + i,
+                    p + new Vector3((i % 3 - 1) * 0.12f, 0.012f + i * 0.018f, (i % 2 == 0 ? -0.04f : 0.05f)),
+                    new Vector3(0.54f, 0.018f, 0.40f), i % 3 == 0 ? "Paper" : "WarmWhite");
+                sheet.transform.rotation = Quaternion.Euler(0, (i % 2 == 0 ? -1 : 1) * (7 + i * 3), 0);
+            }
+            Box(item, "Paper clip", p + new Vector3(0.12f, 0.145f, 0.02f), new Vector3(0.11f, 0.025f, 0.025f), "Brass");
+        }
+        else if (kind == "caliper")
+        {
+            Box(item, "Caliper rail", p + new Vector3(0, 0.08f, 0), new Vector3(0.66f, 0.045f, 0.075f), "BlackMetal");
+            Box(item, "Fixed caliper jaw", p + new Vector3(-0.24f, 0.15f, 0), new Vector3(0.045f, 0.20f, 0.075f), "BlackMetal");
+            Box(item, "Sliding caliper jaw", p + new Vector3(0.13f, 0.15f, 0), new Vector3(0.045f, 0.20f, 0.075f), "Blue");
+            Box(item, "Caliper thumb wheel", p + new Vector3(0.13f, 0.08f, 0.09f), new Vector3(0.12f, 0.06f, 0.04f), "Brass");
+        }
+        else
+        {
+            Box(item, "Research archive box", p + new Vector3(0, 0.18f, 0), new Vector3(0.55f, 0.36f, 0.48f), "OakLight");
+            Box(item, "Archive label", p + new Vector3(0, 0.2f, -0.25f), new Vector3(0.28f, 0.15f, 0.02f), "Paper");
+        }
+    }
+
+    private static void AddPlacementMarker(GameObject root, string itemId, Vector3 p)
+    {
+        GameObject marker = Group(root, "Placement zone · " + itemId);
+        marker.transform.position = p;
+        PlacementMarker data = marker.AddComponent<PlacementMarker>(); data.expectedItemId = itemId;
+        BoxCollider trigger = marker.AddComponent<BoxCollider>(); trigger.isTrigger = true; trigger.size = new Vector3(0.70f, 0.42f, 0.70f);
+        Cylinder(marker, "Blue alignment pad", p, new Vector3(0.72f, 0.012f, 0.72f), "BlueLight");
+        Cylinder(marker, "Brass center mark", p + new Vector3(0, 0.012f, 0), new Vector3(0.12f, 0.014f, 0.12f), "Brass");
+        Text(marker, "Zone label", itemId, p + new Vector3(0, 0.05f, -0.34f), 0, 0.075f, "Midnight", TextAlignmentOptions.Center);
+    }
+
+    private static void AddProfessor(GameObject root, string modelFile, Vector3 position, string displayName)
+    {
+        string professorId = displayName == "서정일 교수님" ? "Seo" : displayName == "이양민 교수님" ? "Lee" : "Ock";
+        string characterName = displayName == "서정일 교수님"
+            ? "서정일 교수님 · 정밀 연구 캐릭터"
+            : displayName == "이양민 교수님"
+                ? "이양민 교수님 · 심야 연구 캐릭터"
+                : displayName == "옥수열 교수님"
+                    ? "옥수열 교수님 · 데이터 보관실 캐릭터"
+                    : "Stylized professor placeholder · " + displayName;
+        GameObject character = Group(root, characterName);
+        character.transform.position = position;
+        character.transform.rotation = Quaternion.Euler(0, 180f, 0);
+        BuildProfessorBody(character, professorId);
+        Text(root, "Character caption", displayName, position + new Vector3(0, 2.12f, 0.05f), 0, 0.12f, "WarmWhite", TextAlignmentOptions.Center);
+    }
+
+    private static void BuildProfessorBody(GameObject character, string professorId)
+    {
+        string suit = professorId == "Seo" ? "ProfessorSuitSeo" : professorId == "Lee" ? "ProfessorSuitLee" : "ProfessorSuitOck";
+        string hair = professorId == "Seo" ? "ProfessorHairSeo" : professorId == "Lee" ? "ProfessorHairLee" : "ProfessorHairOck";
+        string tie = professorId == "Seo" ? "ProfessorTieSeo" : professorId == "Lee" ? "ProfessorTieLee" : "ProfessorTieOck";
+
+        ProfessorPrimitive(character, PrimitiveType.Cube, "Tailored jacket", new Vector3(0, 1.01f, 0), new Vector3(0.62f, 0.66f, 0.38f), suit);
+        ProfessorPrimitive(character, PrimitiveType.Sphere, "Jacket shoulders", new Vector3(0, 1.29f, 0), new Vector3(0.78f, 0.31f, 0.42f), suit);
+        ProfessorPrimitive(character, PrimitiveType.Cube, "White shirt", new Vector3(0, 1.07f, 0.201f), new Vector3(0.23f, 0.53f, 0.032f), "ProfessorShirt");
+        ProfessorPrimitive(character, PrimitiveType.Cube, "Tie knot", new Vector3(0, 1.31f, 0.226f), new Vector3(0.105f, 0.105f, 0.035f), tie);
+        ProfessorPrimitive(character, PrimitiveType.Cube, "Tie", new Vector3(0, 1.055f, 0.225f), new Vector3(0.09f, 0.34f, 0.035f), tie);
+
+        ProfessorPrimitive(character, PrimitiveType.Cube, "Seated trousers left", new Vector3(-0.17f, 0.52f, 0.29f), new Vector3(0.29f, 0.25f, 0.72f), suit);
+        ProfessorPrimitive(character, PrimitiveType.Cube, "Seated trousers right", new Vector3(0.17f, 0.52f, 0.29f), new Vector3(0.29f, 0.25f, 0.72f), suit);
+        for (int side = -1; side <= 1; side += 2)
+        {
+            float x = side * 0.17f;
+            ProfessorPrimitive(character, PrimitiveType.Cube, "Lower leg", new Vector3(x, 0.26f, 0.67f), new Vector3(0.19f, 0.40f, 0.20f), suit);
+            ProfessorPrimitive(character, PrimitiveType.Cube, "Polished shoe", new Vector3(x, 0.09f, 0.82f), new Vector3(0.23f, 0.13f, 0.36f), "BlackMetal");
+            ProfessorPrimitive(character, PrimitiveType.Cube, "Suit sleeve", new Vector3(side * 0.33f, 1.07f, 0.36f), new Vector3(0.18f, 0.18f, 0.80f), suit);
+            ProfessorPrimitive(character, PrimitiveType.Cube, "Shirt cuff", new Vector3(side * 0.31f, 0.94f, 0.78f), new Vector3(0.16f, 0.15f, 0.10f), "ProfessorShirt");
+            ProfessorPrimitive(character, PrimitiveType.Sphere, "Hand", new Vector3(side * 0.30f, 0.91f, 0.90f), new Vector3(0.14f, 0.13f, 0.15f), "ProfessorSkin");
+        }
+
+        ProfessorPrimitive(character, PrimitiveType.Cylinder, "Neck", new Vector3(0, 1.47f, 0), new Vector3(0.14f, 0.18f, 0.14f), "ProfessorSkin");
+        SculptedProfessorHead(character);
+        ProfessorPrimitive(character, PrimitiveType.Sphere, "Left ear", new Vector3(-0.185f, 1.72f, 0.005f), new Vector3(0.075f, 0.11f, 0.075f), "ProfessorSkin");
+        ProfessorPrimitive(character, PrimitiveType.Sphere, "Right ear", new Vector3(0.185f, 1.72f, 0.005f), new Vector3(0.075f, 0.11f, 0.075f), "ProfessorSkin");
+
+        if (professorId == "Seo")
+        {
+            ProfessorPrimitive(character, PrimitiveType.Sphere, "Silver swept-wave hair silhouette", new Vector3(0, 1.93f, -0.045f), new Vector3(0.43f, 0.20f, 0.36f), hair);
+            for (int side = -1; side <= 1; side += 2)
+            {
+                ProfessorPrimitive(character, PrimitiveType.Sphere, "Long temple wave", new Vector3(side * 0.17f, 1.79f, -0.02f), new Vector3(0.12f, 0.19f, 0.29f), hair);
+                ProfessorPrimitive(character, PrimitiveType.Sphere, "Sculpted side-swept lock", new Vector3(side * 0.14f, 1.965f, 0.055f), new Vector3(0.16f, 0.075f, 0.22f), "ProfessorHairHighlightSeo");
+                ProfessorPrimitive(character, PrimitiveType.Sphere, "Outer curl", new Vector3(side * 0.285f, 1.90f, -0.015f), new Vector3(0.095f, 0.12f, 0.17f), "ProfessorHairHighlightSeo");
+            }
+            ProfessorPrimitive(character, PrimitiveType.Sphere, "Center-part wave", new Vector3(0, 1.99f, -0.035f), new Vector3(0.17f, 0.07f, 0.20f), "ProfessorHairHighlightSeo");
+        }
+        else if (professorId == "Lee")
+        {
+            ProfessorPrimitive(character, PrimitiveType.Sphere, "Short hair cap", new Vector3(0, 1.89f, -0.05f), new Vector3(0.44f, 0.20f, 0.37f), hair);
+            ProfessorPrimitive(character, PrimitiveType.Sphere, "Front fringe volume", new Vector3(0, 1.83f, 0.095f), new Vector3(0.38f, 0.12f, 0.22f), hair);
+        }
+        else
+        {
+            ProfessorPrimitive(character, PrimitiveType.Sphere, "Silver temple hair left", new Vector3(-0.18f, 1.79f, -0.035f), new Vector3(0.12f, 0.15f, 0.31f), hair);
+            ProfessorPrimitive(character, PrimitiveType.Sphere, "Silver temple hair right", new Vector3(0.18f, 1.79f, -0.035f), new Vector3(0.12f, 0.15f, 0.31f), hair);
+        }
+
+        BuildProfessorFaceGeometry(character, professorId, hair);
+        GameObject sculptMarker = new GameObject("3D sculpted face · " + professorId);
+        sculptMarker.transform.SetParent(character.transform, false);
+    }
+
+    private static void SculptedProfessorHead(GameObject character)
+    {
+        float[] ys = { 1.49f, 1.53f, 1.59f, 1.66f, 1.73f, 1.80f, 1.87f, 1.93f, 1.975f };
+        float[] widths = { 0.035f, 0.085f, 0.13f, 0.16f, 0.177f, 0.18f, 0.165f, 0.125f, 0.035f };
+        float[] depths = { 0.035f, 0.09f, 0.125f, 0.15f, 0.16f, 0.16f, 0.15f, 0.11f, 0.035f };
+        const int segments = 32;
+        Vector3[] vertices = new Vector3[ys.Length * segments];
+        int[] triangles = new int[(ys.Length - 1) * segments * 6];
+        for (int r = 0; r < ys.Length; r++)
+            for (int s = 0; s < segments; s++)
+            {
+                float a = s * Mathf.PI * 2f / segments;
+                vertices[r * segments + s] = new Vector3(Mathf.Sin(a) * widths[r], ys[r], Mathf.Cos(a) * depths[r]);
+            }
+        int t = 0;
+        for (int r = 0; r < ys.Length - 1; r++)
+            for (int s = 0; s < segments; s++)
+            {
+                int next = (s + 1) % segments;
+                int a = r * segments + s, b = r * segments + next;
+                int c = (r + 1) * segments + next, d = (r + 1) * segments + s;
+                triangles[t++] = a; triangles[t++] = b; triangles[t++] = c;
+                triangles[t++] = a; triangles[t++] = c; triangles[t++] = d;
+            }
+        Mesh mesh = new Mesh { name = "Sculpted tapered professor head" };
+        mesh.vertices = vertices; mesh.triangles = triangles; mesh.RecalculateNormals(); mesh.RecalculateBounds();
+        GameObject head = new GameObject("Sculpted jaw and cheek head mesh");
+        head.transform.SetParent(character.transform, false);
+        head.AddComponent<MeshFilter>().sharedMesh = mesh;
+        head.AddComponent<MeshRenderer>().sharedMaterial = Mats["ProfessorSkin"];
+    }
+
+    private static void BuildProfessorFaceGeometry(GameObject character, string professorId, string hairMaterial)
+    {
+        ProfessorPrimitive(character, PrimitiveType.Sphere, "Left cheek plane", new Vector3(-0.102f, 1.665f, 0.142f), new Vector3(0.13f, 0.09f, 0.065f), "ProfessorSkin");
+        ProfessorPrimitive(character, PrimitiveType.Sphere, "Right cheek plane", new Vector3(0.102f, 1.665f, 0.142f), new Vector3(0.13f, 0.09f, 0.065f), "ProfessorSkin");
+        for (int side = -1; side <= 1; side += 2)
+        {
+            float x = side * 0.082f;
+            ProfessorPrimitive(character, PrimitiveType.Sphere, "Soft eye socket", new Vector3(x, 1.777f, 0.177f), new Vector3(0.073f, 0.041f, 0.020f), "ProfessorFaceShadow");
+            ProfessorPrimitive(character, PrimitiveType.Sphere, "Almond eye", new Vector3(x, 1.778f, 0.193f), new Vector3(0.058f, 0.026f, 0.020f), "ProfessorEyeWhite");
+            ProfessorPrimitive(character, PrimitiveType.Sphere, "Iris and pupil", new Vector3(x, 1.778f, 0.210f), new Vector3(0.019f, 0.022f, 0.009f), "ProfessorEye");
+            ProfessorPrimitive(character, PrimitiveType.Sphere, "Tapered brow", new Vector3(x, 1.824f, 0.181f), new Vector3(0.13f, 0.014f, 0.018f), hairMaterial);
+        }
+        ProfessorPrimitive(character, PrimitiveType.Capsule, "Fine nose bridge", new Vector3(0, 1.702f, 0.203f), new Vector3(0.034f, 0.085f, 0.034f), "ProfessorSkin");
+        ProfessorPrimitive(character, PrimitiveType.Sphere, "Refined nose tip", new Vector3(0, 1.657f, 0.232f), new Vector3(0.048f, 0.034f, 0.040f), "ProfessorSkin");
+        ProfessorPrimitive(character, PrimitiveType.Sphere, "Upper lip", new Vector3(0, 1.585f, 0.193f), new Vector3(0.055f, 0.010f, 0.012f), "ProfessorLip");
+        ProfessorPrimitive(character, PrimitiveType.Cube, "Fine mouth line", new Vector3(0, 1.578f, 0.205f), new Vector3(0.075f, 0.004f, 0.004f), "ProfessorFaceShadow");
+        if (professorId == "Seo" || professorId == "Ock")
+        {
+            for (int side = -1; side <= 1; side += 2)
+            {
+                float x = side * 0.083f;
+                Vector3[] ring = new Vector3[33];
+                for (int i = 0; i < ring.Length; i++)
+                {
+                    float a = i / 32f * Mathf.PI * 2f;
+                    ring[i] = new Vector3(x + Mathf.Cos(a) * 0.069f, 1.778f + Mathf.Sin(a) * 0.050f, 0.226f);
+                }
+                ProfessorTube(character, "Fine gold round glasses rim", ring, 0.0045f);
+                ProfessorTube(character, "Glasses temple arm", new[] {
+                    new Vector3(x + side * 0.069f, 1.778f, 0.226f),
+                    new Vector3(side * 0.17f, 1.772f, 0.205f),
+                    new Vector3(side * 0.19f, 1.75f, 0.12f)
+                }, 0.004f);
+            }
+            ProfessorPrimitive(character, PrimitiveType.Cube, "Fine gold glasses bridge", new Vector3(0, 1.81f, 0.226f), new Vector3(0.035f, 0.006f, 0.008f), "ProfessorGlasses");
+        }
+    }
+
+    private static void ProfessorTube(GameObject character, string name, Vector3[] points, float radius)
+    {
+        const int sides = 6;
+        Vector3[] vertices = new Vector3[points.Length * sides];
+        int[] triangles = new int[(points.Length - 1) * sides * 6];
+        for (int p = 0; p < points.Length; p++)
+        {
+            Vector3 tangent = points[Mathf.Min(p + 1, points.Length - 1)] - points[Mathf.Max(p - 1, 0)];
+            Vector3 axisA = Vector3.Cross(tangent.normalized, Vector3.forward).normalized;
+            if (axisA.sqrMagnitude < 0.01f) axisA = Vector3.right;
+            Vector3 axisB = Vector3.Cross(tangent.normalized, axisA).normalized;
+            for (int s = 0; s < sides; s++)
+            {
+                float a = s * Mathf.PI * 2f / sides;
+                vertices[p * sides + s] = points[p] + (axisA * Mathf.Cos(a) + axisB * Mathf.Sin(a)) * radius;
+            }
+        }
+        int t = 0;
+        for (int p = 0; p < points.Length - 1; p++) for (int s = 0; s < sides; s++)
+        {
+            int a = p * sides + s, b = p * sides + (s + 1) % sides;
+            int c = (p + 1) * sides + s, d = (p + 1) * sides + (s + 1) % sides;
+            triangles[t++] = a; triangles[t++] = b; triangles[t++] = d;
+            triangles[t++] = a; triangles[t++] = d; triangles[t++] = c;
+        }
+        Mesh mesh = new Mesh { name = name }; mesh.vertices = vertices; mesh.triangles = triangles; mesh.RecalculateNormals(); mesh.RecalculateBounds();
+        GameObject tube = new GameObject(name); tube.transform.SetParent(character.transform, false);
+        tube.AddComponent<MeshFilter>().sharedMesh = mesh;
+        tube.AddComponent<MeshRenderer>().sharedMaterial = Mats["ProfessorGlasses"];
+    }
+
+    private static void AddProfessorFace(GameObject character, Texture2D texture, string professorId)
+    {
+        const int segments = 40;
+        const int rings = 10;
+        float faceRadiusX = 0.177f;
+        float faceRadiusY = 0.218f;
+        float headRadiusX = 0.23f;
+        float headRadiusY = 0.28f;
+        float headRadiusZ = 0.23f;
+        Vector3 faceCenter = new Vector3(0, 1.72f, 0);
+        Vector3[] vertices = new Vector3[1 + segments * rings];
+        Vector2[] uvs = new Vector2[vertices.Length];
+        int[] triangles = new int[segments * (1 + 2 * (rings - 1)) * 3];
+        vertices[0] = faceCenter + new Vector3(0, 0, headRadiusZ + 0.004f);
+        uvs[0] = new Vector2(0.5f, 0.5f);
+        for (int ring = 1; ring <= rings; ring++)
+        {
+            float radius = ring / (float)rings;
+            for (int segment = 0; segment < segments; segment++)
+            {
+                float angle = segment * Mathf.PI * 2f / segments;
+                float x = Mathf.Cos(angle) * radius * faceRadiusX;
+                float y = Mathf.Sin(angle) * radius * faceRadiusY;
+                float surface = Mathf.Sqrt(Mathf.Max(0.02f, 1f - x * x / (headRadiusX * headRadiusX) - y * y / (headRadiusY * headRadiusY)));
+                int index = 1 + (ring - 1) * segments + segment;
+                vertices[index] = faceCenter + new Vector3(x, y, headRadiusZ * surface + 0.005f);
+                uvs[index] = new Vector2(0.5f + x / (2f * faceRadiusX), 0.5f + y / (2f * faceRadiusY));
+            }
+        }
+        int t = 0;
+        for (int segment = 0; segment < segments; segment++)
+        {
+            int next = (segment + 1) % segments;
+            triangles[t++] = 0; triangles[t++] = 1 + segment; triangles[t++] = 1 + next;
+        }
+        for (int ring = 1; ring < rings; ring++)
+        {
+            int inner = 1 + (ring - 1) * segments;
+            int outer = 1 + ring * segments;
+            for (int segment = 0; segment < segments; segment++)
+            {
+                int next = (segment + 1) % segments;
+                triangles[t++] = inner + segment; triangles[t++] = outer + segment; triangles[t++] = outer + next;
+                triangles[t++] = inner + segment; triangles[t++] = outer + next; triangles[t++] = inner + next;
+            }
+        }
+        Mesh mesh = new Mesh { name = "Photo-textured curved professor face" };
+        mesh.vertices = vertices; mesh.uv = uvs; mesh.triangles = triangles; mesh.RecalculateNormals(); mesh.RecalculateBounds();
+        GameObject face = new GameObject("3D photo-textured face · " + professorId);
+        face.transform.SetParent(character.transform, false);
+        MeshFilter filter = face.AddComponent<MeshFilter>(); filter.sharedMesh = mesh;
+        MeshRenderer renderer = face.AddComponent<MeshRenderer>();
+        renderer.sharedMaterial = CreateFaceMaterial(texture, professorId);
+        renderer.shadowCastingMode = ShadowCastingMode.Off;
+        renderer.receiveShadows = true;
+    }
+
+    private static Material CreateFaceMaterial(Texture2D texture, string professorId)
+    {
+        string assetPath = MaterialFolder + "/M_ProfessorPhotoFace_" + professorId + ".mat";
+        Shader shader = Shader.Find("Universal Render Pipeline/Lit");
+        if (shader == null) shader = Shader.Find("Standard");
+        Material material = AssetDatabase.LoadAssetAtPath<Material>(assetPath);
+        if (material == null)
+        {
+            material = new Material(shader) { name = "M_ProfessorPhotoFace_" + professorId };
+            AssetDatabase.CreateAsset(material, assetPath);
+        }
+        material.shader = shader;
+        material.SetTexture("_BaseMap", texture);
+        material.SetTexture("_MainTex", texture);
+        material.SetColor("_BaseColor", Color.white);
+        material.SetFloat("_Surface", 1f);
+        material.SetInt("_SrcBlend", (int)BlendMode.SrcAlpha);
+        material.SetInt("_DstBlend", (int)BlendMode.OneMinusSrcAlpha);
+        material.SetInt("_ZWrite", 0);
+        material.SetOverrideTag("RenderType", "Transparent");
+        material.EnableKeyword("_SURFACE_TYPE_TRANSPARENT");
+        material.renderQueue = (int)RenderQueue.Transparent;
+        EditorUtility.SetDirty(material);
+        return material;
+    }
+
+    private static GameObject ProfessorPrimitive(GameObject character, PrimitiveType type, string name, Vector3 localPosition, Vector3 size, string materialName)
+    {
+        GameObject piece = GameObject.CreatePrimitive(type);
+        piece.name = name;
+        piece.transform.SetParent(character.transform, true);
+        piece.transform.position = character.transform.TransformPoint(localPosition);
+        piece.transform.rotation = character.transform.rotation;
+        piece.transform.localScale = size;
+        Renderer renderer = piece.GetComponent<Renderer>();
+        renderer.sharedMaterial = Mats[materialName];
+        renderer.shadowCastingMode = ShadowCastingMode.On;
+        Collider collider = piece.GetComponent<Collider>(); if (collider != null) Object.DestroyImmediate(collider);
+        return piece;
+    }
+
+    private static void AddNameplate(GameObject root, Vector3 p, string content)
+    {
+        Box(root, "Desk nameplate base", p, new Vector3(0.9f, 0.05f, 0.28f), "BlackMetal");
+        Box(root, "Desk nameplate face", p + new Vector3(0, 0.055f, 0), new Vector3(0.84f, 0.16f, 0.025f), "Brass");
+        Text(root, "Professor nameplate", content, p + new Vector3(0, 0.06f, -0.016f), 0, 0.085f, "Midnight", TextAlignmentOptions.Center);
+    }
+
+    private static void OfficeChair(GameObject root, Vector3 p, string name)
+    {
+        GameObject chair = Group(root, name);
+        Cylinder(chair, "Chair base", p + new Vector3(0, 0.14f, 0), new Vector3(0.42f, 0.07f, 0.42f), "BlackMetal");
+        Cylinder(chair, "Chair column", p + new Vector3(0, 0.38f, 0), new Vector3(0.08f, 0.25f, 0.08f), "BlackMetal");
+        Box(chair, "Chair cushion", p + new Vector3(0, 0.62f, 0), new Vector3(0.72f, 0.18f, 0.68f), "Blue");
+        Box(chair, "Chair back", p + new Vector3(0, 1.18f, 0.3f), new Vector3(0.68f, 0.95f, 0.12f), "Midnight");
+        Box(chair, "Left armrest", p + new Vector3(-0.39f, 0.89f, 0.05f), new Vector3(0.10f, 0.10f, 0.55f), "BlackMetal");
+        Box(chair, "Right armrest", p + new Vector3(0.39f, 0.89f, 0.05f), new Vector3(0.10f, 0.10f, 0.55f), "BlackMetal");
+    }
+
+    private static void AddLaptop(GameObject root, Vector3 p, string screenText)
+    {
+        Box(root, "Laptop keyboard", p, new Vector3(0.8f, 0.045f, 0.55f), "BlackMetal");
+        Box(root, "Laptop display", p + new Vector3(0, 0.34f, 0.26f), new Vector3(0.8f, 0.65f, 0.045f), "Midnight");
+        Box(root, "Laptop display glow", p + new Vector3(0, 0.34f, 0.231f), new Vector3(0.68f, 0.52f, 0.012f), "Screen");
+        Text(root, "Laptop UI", screenText, p + new Vector3(0, 0.34f, 0.22f), 0, 0.07f, "BlueLight", TextAlignmentOptions.Center);
+    }
+
+    private static void AddMonitor(GameObject root, Vector3 p, int index)
+    {
+        Box(root, "Monitor stand", p + new Vector3(0, 0.12f, 0.05f), new Vector3(0.12f, 0.24f, 0.12f), "BlackMetal");
+        Box(root, "Monitor housing", p + new Vector3(0, 0.55f, 0), new Vector3(1.0f, 0.72f, 0.085f), "BlackMetal");
+        Box(root, "Monitor screen", p + new Vector3(0, 0.55f, -0.048f), new Vector3(0.89f, 0.59f, 0.018f), "Screen");
+        Box(root, "Monitor status line", p + new Vector3(0, 0.71f, -0.06f), new Vector3(0.70f, 0.025f, 0.01f), index == 1 ? "Coral" : "BlueLight");
+    }
+
+    private static void AddPaperStack(GameObject root, Vector3 p, int count)
+    {
+        for (int i = 0; i < count; i++)
+        {
+            GameObject paper = Box(root, "Research paper · " + (i + 1), p + new Vector3((i % 2) * 0.08f, 0.015f * i, (i % 3) * 0.055f), new Vector3(0.5f, 0.018f, 0.68f), "Paper");
+            paper.transform.rotation = Quaternion.Euler(0, i % 2 == 0 ? -4f : 5f, i % 2 == 0 ? 0f : 1.6f);
+            Box(root, "Paper text mark", paper.transform.position + new Vector3(0, 0.012f, -0.12f), new Vector3(0.31f, 0.006f, 0.014f), "Concrete");
+        }
+    }
+
+    private static void AddMug(GameObject root, Vector3 p)
+    {
+        Cylinder(root, "Ceramic coffee cup", p + new Vector3(0, 0.10f, 0), new Vector3(0.11f, 0.10f, 0.11f), "WarmWhite");
+        Cylinder(root, "Coffee", p + new Vector3(0, 0.18f, 0), new Vector3(0.075f, 0.01f, 0.075f), "Oak");
+    }
+
+    private static void AddCan(GameObject root, Vector3 p)
+    {
+        Cylinder(root, "Energy drink · Monster", p + new Vector3(0, 0.16f, 0), new Vector3(0.11f, 0.16f, 0.11f), "Can");
+        Cylinder(root, "Can rim", p + new Vector3(0, 0.32f, 0), new Vector3(0.10f, 0.012f, 0.10f), "Brass");
+        Text(root, "Energy drink label", "M", p + new Vector3(0, 0.17f, -0.11f), 0, 0.12f, "WarmWhite", TextAlignmentOptions.Center);
+    }
+
+    private static void AddUSB(GameObject root, Vector3 p, string material, string label, bool authentic)
+    {
+        GameObject usb = Group(root, "Searchable USB · " + label);
+        Box(usb, "USB body", p, new Vector3(0.28f, 0.09f, 0.12f), material);
+        Box(usb, "USB connector", p + new Vector3(0.16f, 0, 0), new Vector3(0.10f, 0.055f, 0.075f), "Brass");
+        Text(usb, "USB label", label, p + new Vector3(0, 0.055f, -0.075f), 0, 0.06f, "WarmWhite", TextAlignmentOptions.Center);
+        GameObject target = Box(usb, "USB click target", p, new Vector3(0.40f, 0.18f, 0.24f), "UsbGold");
+        target.GetComponent<Renderer>().enabled = false;
+        target.AddComponent<BoxCollider>();
+        SearchableUSB searchable = usb.AddComponent<SearchableUSB>(); searchable.isAuthentic = authentic; searchable.description = label;
+    }
+
+    private static void AddMicroscope(GameObject root, Vector3 p)
+    {
+        Cylinder(root, "Microscope base", p + new Vector3(0, 0.05f, 0), new Vector3(0.36f, 0.06f, 0.28f), "BlackMetal");
+        Box(root, "Microscope arm", p + new Vector3(0, 0.36f, 0), new Vector3(0.08f, 0.55f, 0.09f), "Blue");
+        Cylinder(root, "Microscope ocular", p + new Vector3(0, 0.63f, 0.05f), new Vector3(0.10f, 0.18f, 0.10f), "BlackMetal");
+        Box(root, "Microscope stage", p + new Vector3(0, 0.28f, -0.14f), new Vector3(0.32f, 0.04f, 0.22f), "BlackMetal");
+    }
+
+    private static void AddFlask(GameObject root, Vector3 p, string mat)
+    {
+        Cylinder(root, "Glass reagent vial", p + new Vector3(0, 0.15f, 0), new Vector3(0.13f, 0.15f, 0.13f), mat);
+        Cylinder(root, "Vial neck", p + new Vector3(0, 0.34f, 0), new Vector3(0.05f, 0.08f, 0.05f), "GlassBlue");
+        Cylinder(root, "Vial stopper", p + new Vector3(0, 0.43f, 0), new Vector3(0.07f, 0.04f, 0.07f), "Oak");
+    }
+
+    private static void AddBoxStack(GameObject root, Vector3 p)
+    {
+        Box(root, "Archive carton A", p + new Vector3(0, 0.3f, 0), new Vector3(0.9f, 0.6f, 0.75f), "OakLight");
+        Box(root, "Archive carton B", p + new Vector3(0.38f, 0.9f, 0.08f), new Vector3(0.82f, 0.58f, 0.68f), "Paper");
+        Box(root, "Archive label", p + new Vector3(0, 0.33f, -0.39f), new Vector3(0.36f, 0.18f, 0.02f), "WarmWhite");
+    }
+
+    private static void Refrigerator(GameObject root, Vector3 p)
+    {
+        Box(root, "Research refrigerator", p + new Vector3(0, 1.05f, 0), new Vector3(1.15f, 2.1f, 0.92f), "WarmWhite");
+        Box(root, "Refrigerator cold panel", p + new Vector3(0, 1.07f, -0.47f), new Vector3(0.94f, 1.85f, 0.025f), "BlueLight");
+        Box(root, "Refrigerator handle", p + new Vector3(0.40f, 1.1f, -0.51f), new Vector3(0.045f, 0.58f, 0.035f), "BlackMetal");
+        Text(root, "Refrigerator label", "LAB\nDRINKS", p + new Vector3(0, 1.18f, -0.50f), 0, 0.16f, "Midnight", TextAlignmentOptions.Center);
+    }
+
+    private static void AddVendingMachine(GameObject root, Vector3 p)
+    {
+        GameObject g = Group(root, "Campus vending machine");
+        Box(g, "Vending body", p + new Vector3(0, 1.25f, 0), new Vector3(1.0f, 2.5f, 0.68f), "Blue");
+        Box(g, "Vending glass", p + new Vector3(0, 1.52f, -0.36f), new Vector3(0.82f, 1.62f, 0.025f), "GlassBlue");
+        for (int row = 0; row < 3; row++) for (int col = 0; col < 3; col++)
+            Box(g, "Drink selection", p + new Vector3(-0.27f + col * 0.27f, 2.08f - row * 0.43f, -0.39f), new Vector3(0.16f, 0.27f, 0.06f), (row + col) % 2 == 0 ? "Can" : "Coral");
+        Box(g, "Dispense slot", p + new Vector3(0, 0.33f, -0.38f), new Vector3(0.63f, 0.35f, 0.06f), "Midnight");
+        Text(g, "Vending title", "CAMPUS\nREFRESH", p + new Vector3(0, 0.45f, -0.43f), 0, 0.11f, "WarmWhite", TextAlignmentOptions.Center);
+    }
+
+    private static void AddBench(GameObject root, Vector3 p, float yaw)
+    {
+        Quaternion rot = Quaternion.Euler(0, yaw, 0);
+        GameObject seat = Box(root, "Corridor bench seat", p + rot * new Vector3(0, 0.52f, 0), new Vector3(1.9f, 0.12f, 0.55f), "OakLight"); seat.transform.rotation = rot;
+        GameObject back = Box(root, "Corridor bench back", p + rot * new Vector3(0, 0.97f, 0.23f), new Vector3(1.9f, 0.72f, 0.10f), "Oak"); back.transform.rotation = rot;
+        for (int x = -1; x <= 1; x += 2) { GameObject leg = Box(root, "Corridor bench leg", p + rot * new Vector3(x * 0.72f, 0.25f, 0), new Vector3(0.12f, 0.5f, 0.43f), "BlackMetal"); leg.transform.rotation = rot; }
+    }
+
+    private static void AddPlant(GameObject root, Vector3 p) { AddRoomPlant(root, p); }
+    private static void AddRoomPlant(GameObject root, Vector3 p)
+    {
+        Cylinder(root, "Planter", p + new Vector3(0, 0.25f, 0), new Vector3(0.45f, 0.25f, 0.45f), "Oak");
+        Cylinder(root, "Soil", p + new Vector3(0, 0.49f, 0), new Vector3(0.37f, 0.025f, 0.37f), "Midnight");
+        Cylinder(root, "Plant stem", p + new Vector3(0, 1.0f, 0), new Vector3(0.08f, 0.55f, 0.08f), "Green");
+        for (int i = 0; i < 5; i++)
+        {
+            float a = i * 72f * Mathf.Deg2Rad;
+            GameObject leaf = Box(root, "Broad leaf", p + new Vector3(Mathf.Sin(a) * 0.30f, 0.91f + (i % 2) * 0.14f, Mathf.Cos(a) * 0.30f), new Vector3(0.18f, 0.55f, 0.12f), "Green");
+            leaf.transform.rotation = Quaternion.Euler(0, i * 72f, (i % 2 == 0 ? -1 : 1) * 28f);
+        }
+    }
+
+    private static void AddClock(GameObject root, Vector3 p) { AddWallClock(root, p); }
+    private static void AddWallClock(GameObject root, Vector3 p)
+    {
+        Cylinder(root, "Clock housing", p, new Vector3(0.55f, 0.12f, 0.55f), "BlackMetal").transform.rotation = Quaternion.Euler(90, 0, 0);
+        Cylinder(root, "Clock face", p + new Vector3(0, 0, -0.08f), new Vector3(0.47f, 0.02f, 0.47f), "WarmWhite").transform.rotation = Quaternion.Euler(90, 0, 0);
+        Box(root, "Clock minute hand", p + new Vector3(0, 0, -0.10f), new Vector3(0.025f, 0.015f, 0.30f), "Midnight");
+    }
+
+    private static void AddFireCabinet(GameObject root, Vector3 p)
+    {
+        Box(root, "Fire safety cabinet", p, new Vector3(0.08f, 1.15f, 0.72f), "Coral");
+        Box(root, "Fire cabinet glass", p + new Vector3(-0.05f, 0, 0), new Vector3(0.03f, 0.86f, 0.54f), "Paper");
+        Text(root, "Fire cabinet sign", "FIRE\nSAFETY", p + new Vector3(-0.08f, 0, 0), 90f, 0.11f, "Coral", TextAlignmentOptions.Center);
+    }
+
+    private static void AddRoomCamera(string sceneName)
+    {
+        Camera cam = Camera.main;
+        if (cam == null)
+        {
+            GameObject go = new GameObject("Main Camera"); go.tag = "MainCamera";
+            cam = go.AddComponent<Camera>(); go.AddComponent<AudioListener>();
+        }
+        cam.transform.position = new Vector3(0, 1.62f, -5.1f);
+        cam.transform.rotation = Quaternion.identity; cam.fieldOfView = 72f; cam.nearClipPlane = 0.06f;
+        PlayerMove move = cam.GetComponent<PlayerMove>(); if (move == null) move = cam.gameObject.AddComponent<PlayerMove>();
+        CharacterController cc = cam.GetComponent<CharacterController>(); if (cc == null) cc = cam.gameObject.AddComponent<CharacterController>();
+        cc.height = 1.72f; cc.radius = 0.28f; cc.center = new Vector3(0, -0.78f, 0);
+        Rigidbody rb = cam.GetComponent<Rigidbody>(); if (rb != null) Object.DestroyImmediate(rb);
+        SphereCollider sphere = cam.GetComponent<SphereCollider>(); if (sphere != null) Object.DestroyImmediate(sphere);
+    }
+}
+#endif

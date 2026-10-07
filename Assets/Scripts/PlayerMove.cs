@@ -1,18 +1,64 @@
 using UnityEngine;
+using UnityEngine.InputSystem;
 
-public class PlayerMove : MonoBehaviour
+[RequireComponent(typeof(CharacterController))]
+public sealed class PlayerMove : MonoBehaviour
 {
-    public float moveSpeed = 5.0f;
-    public float rotateSpeed = 100.0f;
+    [Header("Movement")]
+    [SerializeField] private float moveSpeed = 4.5f;
+    [SerializeField] private float mouseSensitivity = 0.12f;
+    [SerializeField] private float gravity = -18f;
+    [SerializeField] private float pitchLimit = 82f;
+    [SerializeField] private bool lockCursorOnStart = true;
 
-    void Update()
+    private CharacterController controller;
+    private float pitch;
+    private float verticalVelocity;
+
+    private void Awake()
     {
-        // 앞뒤 이동 (W, S 또는 위/아래 화살표)
-        float move = Input.GetAxis("Vertical") * moveSpeed * Time.deltaTime;
-        transform.Translate(0, 0, move);
+        controller = GetComponent<CharacterController>();
+        Vector3 euler = transform.localEulerAngles;
+        pitch = euler.x > 180f ? euler.x - 360f : euler.x;
+    }
 
-        // 좌우 회전 (A, D 또는 좌/우 화살표)
-        float rotate = Input.GetAxis("Horizontal") * rotateSpeed * Time.deltaTime;
-        transform.Rotate(0, rotate, 0);
+    private void Start()
+    {
+        if (lockCursorOnStart) SetCursorLocked(true);
+    }
+
+    private void Update()
+    {
+        if (Keyboard.current == null || Mouse.current == null) return;
+
+        if (Keyboard.current.escapeKey.wasPressedThisFrame)
+            SetCursorLocked(Cursor.lockState != CursorLockMode.Locked);
+        if (Mouse.current.leftButton.wasPressedThisFrame && Cursor.lockState != CursorLockMode.Locked)
+            SetCursorLocked(true);
+
+        if (Cursor.lockState == CursorLockMode.Locked)
+        {
+            Vector2 look = Mouse.current.delta.ReadValue() * mouseSensitivity;
+            pitch = Mathf.Clamp(pitch - look.y, -pitchLimit, pitchLimit);
+            transform.rotation = Quaternion.Euler(pitch, transform.eulerAngles.y + look.x, 0f);
+        }
+
+        Vector2 move = Vector2.zero;
+        if (Keyboard.current.wKey.isPressed || Keyboard.current.upArrowKey.isPressed) move.y += 1f;
+        if (Keyboard.current.sKey.isPressed || Keyboard.current.downArrowKey.isPressed) move.y -= 1f;
+        if (Keyboard.current.dKey.isPressed || Keyboard.current.rightArrowKey.isPressed) move.x += 1f;
+        if (Keyboard.current.aKey.isPressed || Keyboard.current.leftArrowKey.isPressed) move.x -= 1f;
+        move = Vector2.ClampMagnitude(move, 1f);
+
+        if (controller.isGrounded && verticalVelocity < 0f) verticalVelocity = -2f;
+        verticalVelocity += gravity * Time.deltaTime;
+        Vector3 horizontal = (transform.right * move.x + transform.forward * move.y) * moveSpeed;
+        controller.Move((horizontal + Vector3.up * verticalVelocity) * Time.deltaTime);
+    }
+
+    private static void SetCursorLocked(bool locked)
+    {
+        Cursor.lockState = locked ? CursorLockMode.Locked : CursorLockMode.None;
+        Cursor.visible = !locked;
     }
 }

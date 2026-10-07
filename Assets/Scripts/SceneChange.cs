@@ -10,6 +10,8 @@ public class SceneChange : MonoBehaviour
 {
     [Header("이동할 씬 이름")]
     public string targetSceneName = "01_Stage_Seo";
+    [Header("진행 조건")]
+    public bool requiresAllMissions = false;
 
     [Header("안내 팝업 설정")]
     public string promptMessage = "E키를 눌러 서정일 교수님 연구실 입장";
@@ -33,9 +35,7 @@ public class SceneChange : MonoBehaviour
 
     private void OnTriggerEnter(Collider other)
     {
-        // Debug Log는 그대로 유지
-        Debug.Log($"[Trigger 진입 감지됨] 부딪힌 오브젝트: {other.name}");
-
+        if (other.GetComponentInParent<PlayerMove>() == null) return;
         isPlayerNearby = true;
         
         if (promptTextUI != null) promptTextUI.text = promptMessage;
@@ -46,8 +46,7 @@ public class SceneChange : MonoBehaviour
 
     private void OnTriggerExit(Collider other)
     {
-        Debug.Log("[Trigger 탈출 감지됨]");
-
+        if (other.GetComponentInParent<PlayerMove>() == null) return;
         isPlayerNearby = false;
         // 팝업 끄기
         SetActivePopup(false);
@@ -57,6 +56,11 @@ public class SceneChange : MonoBehaviour
     {
         if (isPlayerNearby && !isTransitioning && Keyboard.current != null && Keyboard.current.eKey.wasPressedThisFrame)
         {
+            if (requiresAllMissions && !GameProgress.AllComplete)
+            {
+                if (promptTextUI != null) promptTextUI.text = "먼저 세 연구실의 특별 보충 미션을 모두 완료하세요.";
+                return;
+            }
             if (!string.IsNullOrEmpty(targetSceneName))
             {
                 // 이동 시작 시 팝업 끄기
