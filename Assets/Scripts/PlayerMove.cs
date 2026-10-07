@@ -18,6 +18,7 @@ public sealed class PlayerMove : MonoBehaviour
     private void Awake()
     {
         controller = GetComponent<CharacterController>();
+        if (GetComponent<GameplayBloom>() == null) gameObject.AddComponent<GameplayBloom>();
         Vector3 euler = transform.localEulerAngles;
         pitch = euler.x > 180f ? euler.x - 360f : euler.x;
     }
@@ -29,14 +30,20 @@ public sealed class PlayerMove : MonoBehaviour
 
     private void Update()
     {
+        if (MissionHUD.Instance != null && MissionHUD.Instance.ModalOpen)
+        {
+            Cursor.lockState=CursorLockMode.None; Cursor.visible=true; return;
+        }
+        bool rapidReplyOpen = MissionHUD.Instance != null && MissionHUD.Instance.RapidReplyOpen;
+        if (rapidReplyOpen) { Cursor.lockState=CursorLockMode.None; Cursor.visible=true; }
         if (Keyboard.current == null || Mouse.current == null) return;
 
-        if (Keyboard.current.escapeKey.wasPressedThisFrame)
+        if (!rapidReplyOpen && Keyboard.current.escapeKey.wasPressedThisFrame)
             SetCursorLocked(Cursor.lockState != CursorLockMode.Locked);
-        if (Mouse.current.leftButton.wasPressedThisFrame && Cursor.lockState != CursorLockMode.Locked)
+        if (!rapidReplyOpen && Mouse.current.leftButton.wasPressedThisFrame && Cursor.lockState != CursorLockMode.Locked)
             SetCursorLocked(true);
 
-        if (Cursor.lockState == CursorLockMode.Locked)
+        if (!rapidReplyOpen && Cursor.lockState == CursorLockMode.Locked)
         {
             Vector2 look = Mouse.current.delta.ReadValue() * mouseSensitivity;
             pitch = Mathf.Clamp(pitch - look.y, -pitchLimit, pitchLimit);

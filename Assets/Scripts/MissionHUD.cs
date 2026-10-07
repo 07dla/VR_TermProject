@@ -2,6 +2,7 @@ using TMPro;
 using UnityEngine;
 using UnityEngine.UI;
 using UnityEngine.SceneManagement;
+using System;
 
 [ExecuteAlways]
 public sealed class MissionHUD : MonoBehaviour
@@ -14,6 +15,17 @@ public sealed class MissionHUD : MonoBehaviour
     private TextMeshProUGUI feedbackText;
     private Image timerFill;
     private float feedbackUntil;
+    private GameObject modalRoot;
+    private TextMeshProUGUI interactionText;
+    private TextMeshProUGUI affinityText;
+    private Image affinityFill;
+    private bool modalOpen;
+    private Action pendingAccept;
+    private RectTransform acceptRect;
+    private bool rapidReplyOpen;
+    private GameObject rapidReplyRoot;
+    private TextMeshProUGUI rapidReplyTimerText;
+    private Action<bool> rapidReplyCallback;
 
     private static readonly Color Navy = new Color32(18, 31, 47, 235);
     private static readonly Color Blue = new Color32(54, 133, 193, 255);
@@ -22,11 +34,10 @@ public sealed class MissionHUD : MonoBehaviour
 
     private void Awake()
     {
-        if (!Application.isPlaying)
-        {
-            ProfessorCharacterFactory.ApplyToStage(SceneManager.GetActiveScene().name);
-            return;
-        }
+        // Do not generate a second avatar in the Editor. The scene builder
+        // already places its preview character; creating another one here
+        // caused stacked professor roots every time the scene was rebuilt.
+        if (!Application.isPlaying) return;
         Instance = this;
         ProfessorCharacterFactory.ApplyToStage(SceneManager.GetActiveScene().name);
         BuildCanvas();
@@ -39,6 +50,12 @@ public sealed class MissionHUD : MonoBehaviour
         if (timerText != null) timerText.text = Mathf.CeilToInt(remaining).ToString("00") + "s";
         if (timerFill != null) timerFill.fillAmount = total <= 0 ? 0 : Mathf.Clamp01(remaining / total);
     }
+    public void SetAffinity(float value)
+    {
+        float v=Mathf.Clamp(value,0,100);
+        if(affinityText!=null) affinityText.text="호감도  "+Mathf.RoundToInt(v)+" / 100";
+        if(affinityFill!=null) affinityFill.fillAmount=v/100f;
+    }
     public void Feedback(string message, bool positive)
     {
         if (feedbackText == null) return;
@@ -49,6 +66,8 @@ public sealed class MissionHUD : MonoBehaviour
 
     private void Update()
     {
+        if (modalOpen && (UnityEngine.InputSystem.Keyboard.current?.enterKey.wasPressedThisFrame == true || UnityEngine.InputSystem.Keyboard.current?.numpadEnterKey.wasPressedThisFrame == true)) AcceptQuest(pendingAccept);
+        if(modalOpen && UnityEngine.InputSystem.Mouse.current?.leftButton.wasPressedThisFrame==true && acceptRect!=null && RectTransformUtility.RectangleContainsScreenPoint(acceptRect,UnityEngine.InputSystem.Mouse.current.position.ReadValue())) AcceptQuest(pendingAccept);
         if (feedbackText != null && Time.unscaledTime > feedbackUntil) feedbackText.text = string.Empty;
     }
 
@@ -70,13 +89,128 @@ public sealed class MissionHUD : MonoBehaviour
             new Vector2(1, 1), new Vector2(1, 1), new Vector2(-142, -47), new Vector2(140, 58));
         GameObject fillObj = Panel(canvasObject.transform, "Timer progress", new Vector2(1, 1), new Vector2(1, 1), new Vector2(-52, -93), new Vector2(140, 8), Blue);
         timerFill = fillObj.GetComponent<Image>(); timerFill.type = Image.Type.Filled; timerFill.fillMethod = Image.FillMethod.Horizontal; timerFill.fillOrigin = (int)Image.OriginHorizontal.Left;
+        affinityText=Label(canvasObject.transform,"Professor affinity","호감도  0 / 100",15,Gold,TextAlignmentOptions.Center,new Vector2(1,1),new Vector2(1,1),new Vector2(-52,-118),new Vector2(180,26));
+        GameObject affBg=Panel(canvasObject.transform,"Affinity gauge plate",new Vector2(1,1),new Vector2(1,1),new Vector2(-52,-145),new Vector2(142,7),Navy);
+        GameObject affBar=Panel(affBg.transform,"Affinity gauge",new Vector2(0,0),new Vector2(0,0),Vector2.zero,new Vector2(142,7),new Color32(255,130,167,255));
+        affinityFill=affBar.GetComponent<Image>(); affinityFill.type=Image.Type.Filled; affinityFill.fillMethod=Image.FillMethod.Horizontal; affinityFill.fillOrigin=(int)Image.OriginHorizontal.Left;
         BuildProfessorCard(canvasObject.transform);
         Panel(canvasObject.transform, "Objective plate", new Vector2(0.5f, 0), new Vector2(0.5f, 0), new Vector2(0, 60), new Vector2(740, 116), Navy);
+        interactionText = Label(canvasObject.transform, "Interaction prompt", "", 25, Ivory, TextAlignmentOptions.Center,
+            new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), new Vector2(0, -120), new Vector2(720, 54));
         feedbackText = Label(canvasObject.transform, "Feedback", "", 29, Gold, TextAlignmentOptions.Center,
             new Vector2(0.5f, 0), new Vector2(0.5f, 0), new Vector2(0, 63), new Vector2(700, 82));
         GameObject reticle = Panel(canvasObject.transform, "Reticle", new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), Vector2.zero, new Vector2(9, 9), Ivory);
         reticle.GetComponent<Image>().color = new Color(1, 1, 1, 0.85f);
     }
+
+    public void SetInteractionPrompt(string message) { if (interactionText != null) interactionText.text = message; }
+    public bool ModalOpen => modalOpen;
+    public bool RapidReplyOpen => rapidReplyOpen;
+
+    public void ShowRapidReplyPrompt(Action<bool> answered)
+    {
+        if (modalOpen) return;
+        if (rapidReplyRoot != null) Destroy(rapidReplyRoot);
+        Canvas canvas = GetComponentInChildren<Canvas>();
+        if (canvas == null) { answered?.Invoke(false); return; }
+
+        rapidReplyCallback = answered;
+        rapidReplyOpen = true;
+        Cursor.lockState = CursorLockMode.None;
+        Cursor.visible = true;
+        rapidReplyRoot = new GameObject("Rapid reply QTE", typeof(RectTransform));
+        rapidReplyRoot.transform.SetParent(canvas.transform, false);
+        Stretch(rapidReplyRoot.GetComponent<RectTransform>());
+        Panel(rapidReplyRoot.transform, "Reply card", new Vector2(.5f,.5f), new Vector2(.5f,.5f), Vector2.zero,
+            new Vector2(720, 310), new Color32(13, 27, 42, 245));
+        Label(rapidReplyRoot.transform, "Reply urgency", "교수님 질문  /  즉시 회신", 19, Gold, TextAlignmentOptions.Center,
+            new Vector2(.5f,.5f), new Vector2(.5f,.5f), new Vector2(0, 104), new Vector2(650, 32));
+        Label(rapidReplyRoot.transform, "Reply question", "지금 답장할 수 있겠나?", 30, Ivory, TextAlignmentOptions.Center,
+            new Vector2(.5f,.5f), new Vector2(.5f,.5f), new Vector2(0, 56), new Vector2(650, 48));
+        rapidReplyTimerText = Label(rapidReplyRoot.transform, "Reply countdown", "응답 제한  2.0초", 18, new Color32(255, 160, 136, 255), TextAlignmentOptions.Center,
+            new Vector2(.5f,.5f), new Vector2(.5f,.5f), new Vector2(0, 11), new Vector2(620, 30));
+        AddRapidReplyButton(rapidReplyRoot.transform, new Vector2(-170, -76), "네, 교수님!", true);
+        AddRapidReplyButton(rapidReplyRoot.transform, new Vector2(170, -76), "잠시만요…", false);
+    }
+
+    public void SetRapidReplyCountdown(float seconds)
+    {
+        if (rapidReplyTimerText != null) rapidReplyTimerText.text = "응답 제한  " + Mathf.Max(0f, seconds).ToString("0.0") + "초";
+    }
+
+    public void CompleteRapidReplyPrompt(bool affirmative) => ResolveRapidReply(affirmative);
+
+    public void DismissRapidReplyPrompt()
+    {
+        if (!rapidReplyOpen) return;
+        rapidReplyOpen = false;
+        if (rapidReplyRoot != null) Destroy(rapidReplyRoot);
+        rapidReplyRoot = null;
+        rapidReplyTimerText = null;
+        rapidReplyCallback = null;
+        Cursor.lockState = CursorLockMode.Locked;
+        Cursor.visible = false;
+    }
+
+    private void AddRapidReplyButton(Transform parent, Vector2 position, string text, bool affirmative)
+    {
+        GameObject buttonObject = Panel(parent, "Reply choice · " + text, new Vector2(.5f,.5f), new Vector2(.5f,.5f), position,
+            new Vector2(270, 64), affirmative ? new Color32(40, 128, 119, 255) : new Color32(91, 71, 70, 255));
+        Image image = buttonObject.GetComponent<Image>();
+        image.raycastTarget = true;
+        Button button = buttonObject.AddComponent<Button>();
+        button.targetGraphic = image;
+        Label(buttonObject.transform, "Reply label", text, 22, Color.white, TextAlignmentOptions.Center,
+            new Vector2(.5f,.5f), new Vector2(.5f,.5f), Vector2.zero, new Vector2(260, 56));
+        button.onClick.AddListener(() => ResolveRapidReply(affirmative));
+    }
+
+    private void ResolveRapidReply(bool affirmative)
+    {
+        if (!rapidReplyOpen) return;
+        rapidReplyOpen = false;
+        Cursor.lockState = CursorLockMode.Locked;
+        Cursor.visible = false;
+        if (rapidReplyRoot != null) Destroy(rapidReplyRoot);
+        rapidReplyRoot = null;
+        rapidReplyTimerText = null;
+        Action<bool> callback = rapidReplyCallback;
+        rapidReplyCallback = null;
+        callback?.Invoke(affirmative);
+    }
+
+    public void ShowQuestBriefing(string professor, string tagline, string objective, string rules, string difficulty, string affinity, Action accepted)
+    {
+        if (modalRoot != null) Destroy(modalRoot);
+        modalOpen = true; pendingAccept = accepted;
+        Cursor.lockState = CursorLockMode.None; Cursor.visible = true; Time.timeScale = 0f;
+        Canvas canvas = GetComponentInChildren<Canvas>();
+        modalRoot = new GameObject("Quest briefing · " + professor, typeof(RectTransform)); modalRoot.transform.SetParent(canvas.transform, false);
+        Stretch(modalRoot.GetComponent<RectTransform>());
+        GameObject shade = new GameObject("Scrim", typeof(RectTransform), typeof(CanvasRenderer), typeof(Image)); shade.transform.SetParent(modalRoot.transform, false); Stretch(shade.GetComponent<RectTransform>()); shade.GetComponent<Image>().color = new Color32(6,12,21,225);
+        Panel(modalRoot.transform,"Quest parchment",new Vector2(.5f,.5f),new Vector2(.5f,.5f),Vector2.zero,new Vector2(900,650),new Color32(22,35,51,250));
+        Label(modalRoot.transform,"Quest eyebrow","SPECIAL FIELDWORK  /  PROFESSOR ROUTE",17,Gold,TextAlignmentOptions.Center,new Vector2(.5f,.5f),new Vector2(.5f,.5f),new Vector2(0,270),new Vector2(800,30));
+        Label(modalRoot.transform,"Quest professor",professor,40,Ivory,TextAlignmentOptions.Center,new Vector2(.5f,.5f),new Vector2(.5f,.5f),new Vector2(0,218),new Vector2(800,60));
+        Label(modalRoot.transform,"Quest tagline",tagline,23,Gold,TextAlignmentOptions.Center,new Vector2(.5f,.5f),new Vector2(.5f,.5f),new Vector2(0,166),new Vector2(800,44));
+        Label(modalRoot.transform,"Quest objective",objective,24,Ivory,TextAlignmentOptions.Center,new Vector2(.5f,.5f),new Vector2(.5f,.5f),new Vector2(0,94),new Vector2(790,86));
+        Label(modalRoot.transform,"Quest rules",rules,20,new Color32(203,215,226,255),TextAlignmentOptions.TopLeft,new Vector2(.5f,.5f),new Vector2(.5f,.5f),new Vector2(0,-48),new Vector2(690,175));
+        Label(modalRoot.transform,"Quest stats",difficulty+"     ·     호감도  "+affinity,20,Gold,TextAlignmentOptions.Center,new Vector2(.5f,.5f),new Vector2(.5f,.5f),new Vector2(0,-177),new Vector2(760,38));
+        GameObject buttonObj=Panel(modalRoot.transform,"Accept button",new Vector2(.5f,.5f),new Vector2(.5f,.5f),new Vector2(0,-245),new Vector2(310,66),new Color32(43,126,139,255));
+        acceptRect=buttonObj.GetComponent<RectTransform>();
+        Image buttonImage=buttonObj.GetComponent<Image>(); buttonImage.raycastTarget=true; Button button=buttonObj.AddComponent<Button>(); button.targetGraphic=buttonImage;
+        Label(buttonObj.transform,"Accept label","수락하고 공략 시작  [ Enter ]",19,Color.white,TextAlignmentOptions.Center,new Vector2(.5f,.5f),new Vector2(.5f,.5f),Vector2.zero,new Vector2(300,56));
+        button.onClick.AddListener(()=>AcceptQuest(accepted));
+    }
+
+    private void AcceptQuest(Action accepted)
+    {
+        if (!modalOpen) return;
+        modalOpen=false; Time.timeScale=1f; Cursor.lockState=CursorLockMode.Locked; Cursor.visible=false;
+        if (modalRoot!=null) Destroy(modalRoot); modalRoot=null; acceptRect=null; if(interactionText!=null) interactionText.text=string.Empty;
+        pendingAccept=null; accepted?.Invoke();
+    }
+
+    private static void Stretch(RectTransform rt) { rt.anchorMin=Vector2.zero; rt.anchorMax=Vector2.one; rt.offsetMin=Vector2.zero; rt.offsetMax=Vector2.zero; }
 
     private void BuildProfessorCard(Transform parent)
     {

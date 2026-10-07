@@ -34,6 +34,7 @@ public static class CampusWorldBuilder
             new EditorBuildSettingsScene("Assets/Scene/03_Stage_Ock.unity", true),
             new EditorBuildSettingsScene("Assets/Scene/04_Ending_Office.unity", true)
         };
+        EditorSceneManager.OpenScene("Assets/Scene/00_Hub_Corridor.unity", OpenSceneMode.Single);
         Debug.Log("[CampusWorldBuilder] All five game environments have been built.");
     }
 
@@ -85,6 +86,7 @@ public static class CampusWorldBuilder
         AddMat("Midnight", new Color32(24, 39, 58, 255), 0.22f);
         AddMat("Blue", new Color32(27, 89, 145, 255), 0.24f);
         AddMat("BlueLight", new Color32(83, 157, 204, 255), 0.2f, new Color(0.08f, 0.2f, 0.34f));
+        AddMat("QuestNeon", new Color32(30, 226, 255, 255), 0.2f, new Color(0.02f, 0.72f, 0.95f));
         AddMat("Ivory", new Color32(226, 220, 204, 255), 0.15f);
         AddMat("WarmWhite", new Color32(246, 242, 231, 255), 0.12f);
         AddMat("Concrete", new Color32(163, 169, 165, 255), 0.2f);
@@ -150,6 +152,23 @@ public static class CampusWorldBuilder
         Scene scene = EditorSceneManager.OpenScene(scenePath, OpenSceneMode.Single);
         GameObject old = GameObject.Find(RootName);
         if (old != null) Object.DestroyImmediate(old);
+        // Previous ExecuteAlways avatar previews were saved as separate scene
+        // roots. Remove those stale previews so a rebuild cannot stack them
+        // over the character created beneath WORLD_ART_GENERATED.
+        string[] staleAvatarNames = {
+            "서정일 교수님 · 정밀 연구 캐릭터",
+            "이양민 교수님 · 심야 연구 캐릭터",
+            "옥수열 교수님 · 데이터 보관실 캐릭터"
+        };
+        foreach (GameObject sceneRoot in scene.GetRootGameObjects())
+        {
+            foreach (string staleName in staleAvatarNames)
+                if (sceneRoot.name == staleName)
+                {
+                    Object.DestroyImmediate(sceneRoot);
+                    break;
+                }
+        }
         GameObject root = new GameObject(RootName);
         SceneManager.MoveGameObjectToScene(root, scene);
         return root;
@@ -158,7 +177,8 @@ public static class CampusWorldBuilder
     private static void Save(string path, GameObject root)
     {
         Scene scene = root.scene;
-        ConfigureScene(scene.name.Contains("Stage") ? 0.55f : 0.72f);
+        ConfigureScene(scene.name == "02_Stage_Lee" ? 0.18f : scene.name.Contains("Stage") ? 0.55f : 0.72f);
+        if(scene.name=="02_Stage_Lee") { RenderSettings.ambientLight=new Color(.13f,.17f,.24f); RenderSettings.fogColor=new Color(.055f,.075f,.11f); RenderSettings.fogDensity=.012f; }
         EditorSceneManager.MarkSceneDirty(scene);
         EditorSceneManager.SaveScene(scene, path);
     }
@@ -191,7 +211,7 @@ public static class CampusWorldBuilder
             Box(trim, "Ceiling light housing", new Vector3(0, 4.42f, z), new Vector3(1.35f, 0.035f, 0.62f), "WarmWhite");
             Box(trim, "Ceiling light diffuser", new Vector3(0, 4.395f, z), new Vector3(1.20f, 0.012f, 0.47f), "BlueLight");
         }
-        AddPointLight(trim, "Warm ceiling wash", new Vector3(0, 3.9f, 0), new Color(1f, 0.87f, 0.68f), 2.0f, 8f);
+        AddPointLight(trim, "Warm ceiling wash", new Vector3(0, 3.9f, 0), new Color(1f, 0.87f, 0.68f), 2.0f, 8f, true);
         AddPointLight(trim, "Cool corridor fill", new Vector3(0, 3.8f, 9), new Color(0.62f, 0.78f, 1f), 1.2f, 7f);
         AddPointLight(trim, "Warm corridor fill", new Vector3(0, 3.8f, -9), new Color(1f, 0.78f, 0.56f), 1.2f, 7f);
 
@@ -206,9 +226,36 @@ public static class CampusWorldBuilder
         AddPlant(root, new Vector3(3.38f, 0, 12.4f));
         AddPlant(root, new Vector3(-3.4f, 0, -12.8f));
         AddFireCabinet(root, new Vector3(3.87f, 1.15f, 0.2f));
+        AddHallwayStudents(root);
         ConfigureHallEnd();
         AddHallCameraAndController();
         Save(path, root);
+    }
+
+    private static void AddHallwayStudents(GameObject root)
+    {
+        // Background students make the corridor feel inhabited while staying clear
+        // of the central walking lane and every quest/door trigger.
+        AddHallwayStudent(root, "Character 08", new Vector3(-3.12f, 0, -9.95f), 270f, "학과 공지 확인 중");
+        AddHallwayStudent(root, "Character 06", new Vector3(-2.88f, 0, 10.25f), 270f, "자판기 앞에서 잠깐 휴식");
+        AddHallwayStudent(root, "Character 03", new Vector3(3.08f, 0, -9.72f), 90f, "세미나 시작을 기다리는 중");
+    }
+
+    private static void AddHallwayStudent(GameObject root, string characterId, Vector3 position, float yaw, string caption)
+    {
+        string prefabPath = "Assets/Hodaart/HodaartLowPolyCharacterCollection3/Prefabs/" + characterId + ".prefab";
+        GameObject prefab = AssetDatabase.LoadAssetAtPath<GameObject>(prefabPath);
+        if (prefab == null)
+        {
+            Debug.LogWarning("Optional hallway character prefab was not found: " + prefabPath);
+            return;
+        }
+
+        GameObject student = (GameObject)PrefabUtility.InstantiatePrefab(prefab, root.scene);
+        student.name = "Background student · " + characterId;
+        student.transform.SetParent(root.transform, true);
+        student.transform.SetPositionAndRotation(position, Quaternion.Euler(0, yaw, 0));
+        Text(root, "Student activity caption", caption, position + new Vector3(0, 2.12f, 0), yaw, 0.105f, "Midnight", TextAlignmentOptions.Center);
     }
 
     private static void SidePlaque(GameObject root, int side, float z, string number, string title, string subtitle, string course, string accent)
@@ -295,7 +342,7 @@ public static class CampusWorldBuilder
         BuildLabShell(root, "서정일 교수 연구실 · 정밀 실험실", "Blue");
         Desk(root, new Vector3(0, 0, 1.2f), "Main workbench", "OakLight");
         Desk(root, new Vector3(-3.35f, 0, 2.0f), "Reference desk", "Oak");
-        AddProfessor(root, "mesh_office_m_boss01.fbx", new Vector3(0, 0, 3.35f), "서정일 교수님");
+        AddProfessor(root, new Vector3(0, 0, 3.35f), "서정일 교수님");
         AddNameplate(root, new Vector3(0, 1.10f, 1.82f), "서정일  /  연구 기본기");
         OfficeChair(root, new Vector3(0, 0, 4.25f), "Advisor chair");
         Shelf(root, new Vector3(4.55f, 0, 3.1f), "File archive", 5);
@@ -327,9 +374,10 @@ public static class CampusWorldBuilder
     {
         GameObject root = NewRoot("Assets/Scene/02_Stage_Lee.unity");
         BuildLabShell(root, "이양민 교수 연구실 · 심야 컴퓨팅 랩", "Coral");
+        foreach(Light existingLight in root.GetComponentsInChildren<Light>()) existingLight.intensity*=.24f;
         Desk(root, new Vector3(0.2f, 0, 0.9f), "Multi-monitor workstation", "Midnight");
         Desk(root, new Vector3(-3.4f, 0, 2.5f), "Graduate desk", "Oak");
-        AddProfessor(root, "mesh_office_m_it01.fbx", new Vector3(0.2f, 0, 3.15f), "이양민 교수님");
+        AddProfessor(root, new Vector3(0.2f, 0, 3.15f), "이양민 교수님");
         AddNameplate(root, new Vector3(0.2f, 1.10f, 1.55f), "이양민  /  메일 확인했나?");
         OfficeChair(root, new Vector3(0.2f, 0, 4.2f), "Advisor chair");
         Shelf(root, new Vector3(4.6f, 0, 3.2f), "Paper overflow", 3);
@@ -337,6 +385,13 @@ public static class CampusWorldBuilder
         for (int i = 0; i < 3; i++) AddMonitor(root, new Vector3(-1.25f + i * 1.2f, 1.25f, 0.1f), i);
         AddPaperStack(root, new Vector3(-0.5f, 1.1f, 1.35f), 5);
         AddPaperStack(root, new Vector3(2.15f, 1.1f, 1.75f), 4);
+        AddKeyboard(root,new Vector3(-.1f,1.12f,.88f));
+        AddDeskLamp(root,new Vector3(2.05f,1.1f,1.3f));
+        AddPointLight(root,"Desk lamp · warm pool",new Vector3(2.05f,2.25f,1.15f),new Color(1f,.68f,.31f),2.6f,4.2f,true);
+        AddSpotLight(root,"Ceiling task spot · monitor glow",new Vector3(.25f,4.25f,1.2f),new Color(.38f,.68f,1f),3.4f,9f,54f);
+        AddPointLight(root,"Monitor spill · cyan",new Vector3(.15f,1.75f,.12f),new Color(.16f,.64f,1f),1.25f,3.5f);
+        for(int i=0;i<5;i++) AddCan(root,new Vector3(-2.35f+i*.26f,.03f,2.95f+((i%2)*.18f)));
+        for(int i=0;i<4;i++) Box(root,"Overnight patch note · " + i,new Vector3(-2.2f+i*.72f,1.12f,1.38f+(i%2)*.27f),new Vector3(.52f,.025f,.35f),i%2==0?"Paper":"WarmWhite");
         AddCan(root, new Vector3(1.35f, 1.1f, 0.45f));
         AddCan(root, new Vector3(-2.8f, 0.03f, 2.8f));
         Refrigerator(root, new Vector3(4.55f, 0, -2.8f));
@@ -352,7 +407,7 @@ public static class CampusWorldBuilder
         GameObject root = NewRoot("Assets/Scene/03_Stage_Ock.unity");
         BuildLabShell(root, "옥수열 교수 연구실 · 연구 데이터 보관실", "Green");
         Desk(root, new Vector3(0.3f, 0, 1.0f), "Research desk", "Oak");
-        AddProfessor(root, "mesh_office_m_accountant01.fbx", new Vector3(0.3f, 0, 3.15f), "옥수열 교수님");
+        AddProfessor(root, new Vector3(0.3f, 0, 3.15f), "옥수열 교수님");
         AddNameplate(root, new Vector3(0.3f, 1.10f, 1.4f), "옥수열  /  학회 발표 D–1");
         OfficeChair(root, new Vector3(0.3f, 0, 4.2f), "Advisor chair");
         Shelf(root, new Vector3(-4.6f, 0, 2.4f), "Archive A", 6);
@@ -362,10 +417,34 @@ public static class CampusWorldBuilder
         AddPaperStack(root, new Vector3(-1.35f, 1.1f, 1.3f), 5);
         AddPaperStack(root, new Vector3(2.1f, 1.1f, 1.55f), 3);
         AddBoxStack(root, new Vector3(2.9f, 0, 3.0f));
-        AddUSB(root, new Vector3(-2.4f, 0.06f, 1.2f), "UsbBlue", "영화가 들어있는 USB", false);
-        AddUSB(root, new Vector3(2.65f, 1.12f, 1.2f), "UsbRed", "텅 빈 USB", false);
-        AddUSB(root, new Vector3(-3.2f, 0.05f, 3.1f), "UsbGold", "동아대 황금 연구 USB", true);
+        Vector3[] usbPositions = {
+            new Vector3(-1.05f, 0.78f, 0.48f),
+            new Vector3(-4.45f, 1.20f, 2.65f),
+            new Vector3(2.10f, 1.17f, 1.72f),
+            new Vector3(2.75f, 0.78f, 3.35f)
+        };
+        string[] usbLabels = { "영화가 들어있는 USB", "텅 빈 USB", "지난 학기 발표 USB", "동아대 황금 연구 USB" };
+        string[] usbMaterials = { "UsbBlue", "UsbRed", "BlackMetal", "UsbGold" };
+        int authenticIndex = usbPositions.Length - 1;
+        SearchableUSB[] hiddenUsb = new SearchableUSB[usbPositions.Length];
+        for (int i = 0; i < usbPositions.Length; i++)
+        {
+            hiddenUsb[i] = AddUSB(root, usbPositions[i], usbMaterials[i], usbLabels[i], i == authenticIndex);
+            hiddenUsb[i].gameObject.SetActive(false);
+        }
+        SearchSpot[] searchSpots = {
+            AddSearchSpot(root, "책상 서랍", "서랍", new Vector3(-1.05f, 0.72f, 0.68f), new Vector3(0.72f, 0.34f, 0.16f), new[] { hiddenUsb[0] }, "낡은 메모만 남아 있습니다."),
+            AddSearchSpot(root, "기록 책장", "책장", new Vector3(-4.42f, 1.08f, 2.48f), new Vector3(0.70f, 0.38f, 0.14f), new[] { hiddenUsb[1] }, "논문 사이를 더 살펴봅니다."),
+            AddSearchSpot(root, "무너진 논문 더미", "논문 더미", new Vector3(2.08f, 1.04f, 1.58f), new Vector3(0.76f, 0.30f, 0.16f), new[] { hiddenUsb[2] }, "종이 더미 아래를 확인합니다."),
+            AddSearchSpot(root, "보관 상자", "보관 상자", new Vector3(2.76f, 0.82f, 3.15f), new Vector3(0.72f, 0.30f, 0.16f), new[] { hiddenUsb[3] }, "상자 안쪽에서 금속이 반짝입니다."),
+            AddSearchSpot(root, "교수님 의자 밑", "의자 밑", new Vector3(0.3f, 0.18f, 4.35f), new Vector3(0.78f, 0.12f, 0.72f), new SearchableUSB[0], "먼지만 쌓여 있습니다.")
+        };
+        // The runtime mission shuffles these physical USB props among the search
+        // locations on every visit. The fifth clue intentionally has no USB and
+        // costs a small amount of score.
         AddRoomPlant(root, new Vector3(0, 0, -3.8f));
+        Text(root,"Ock worried thought","…USB가 어디 갔지?",new Vector3(.3f,2.65f,3.0f),180f,.15f,"Coral",TextAlignmentOptions.Center);
+        Cylinder(root,"Forgotten coffee ring",new Vector3(1.75f,1.11f,.95f),new Vector3(.28f,.006f,.28f),"Oak");
         GameObject mission = new GameObject("Mission · Lost conference USB"); mission.transform.SetParent(root.transform, false); mission.AddComponent<LostUSBMission>();
         AddRoomCamera("03_Stage_Ock");
         Save("Assets/Scene/03_Stage_Ock.unity", root);
@@ -410,7 +489,7 @@ public static class CampusWorldBuilder
         Box(shell, "Large interior window", new Vector3(5.62f, 2.85f, -1.7f), new Vector3(0.06f, 2.2f, 3.7f), "GlassBlue");
         for (int x = -4; x <= 4; x += 2)
             Box(shell, "Ceiling light diffuser", new Vector3(x, 4.43f, 1.0f), new Vector3(0.8f, 0.025f, 2.6f), "WarmWhite");
-        AddPointLight(shell, "Key · warm practical", new Vector3(0, 3.8f, 1f), new Color(1f, 0.85f, 0.67f), 2.8f, 9f);
+        AddPointLight(shell, "Key · warm practical", new Vector3(0, 3.8f, 1f), new Color(1f, 0.85f, 0.67f), 2.8f, 9f, true);
         AddPointLight(shell, "Fill · soft daylight", new Vector3(4.5f, 3.2f, -2f), new Color(0.68f, 0.82f, 1f), 1.1f, 8f);
         Text(shell, "Room title", title, new Vector3(0, 3.35f, 7.37f), 0, 0.24f, "Midnight", TextAlignmentOptions.Center);
         AddDoorFrame(shell, new Vector3(0, 1.4f, -6.55f));
@@ -451,10 +530,35 @@ public static class CampusWorldBuilder
         tmp.text = content; tmp.fontSize = size * 100f; tmp.color = Mats[color].color; tmp.alignment = align; tmp.textWrappingMode = TextWrappingModes.Normal; tmp.rectTransform.sizeDelta = new Vector2(20f, 8f); tmp.richText = true;
     }
 
-    private static void AddPointLight(GameObject parent, string name, Vector3 pos, Color color, float intensity, float range)
+    private static void AddPointLight(GameObject parent, string name, Vector3 pos, Color color, float intensity, float range, bool castShadows = false)
     {
         GameObject g = new GameObject(name); g.transform.SetParent(parent.transform, true); g.transform.position = pos;
-        Light l = g.AddComponent<Light>(); l.type = LightType.Point; l.color = color; l.intensity = intensity; l.range = range; l.shadows = LightShadows.Soft;
+        Light l = g.AddComponent<Light>(); l.type = LightType.Point; l.color = color; l.intensity = intensity; l.range = range;
+        l.shadows = castShadows ? LightShadows.Soft : LightShadows.None;
+    }
+
+    private static void AddSpotLight(GameObject parent,string name,Vector3 pos,Color color,float intensity,float range,float angle)
+    {
+        GameObject g=new GameObject(name); g.transform.SetParent(parent.transform,true); g.transform.position=pos; g.transform.rotation=Quaternion.Euler(72f,0,0);
+        Light l=g.AddComponent<Light>(); l.type=LightType.Spot; l.color=color; l.intensity=intensity; l.range=range; l.spotAngle=angle; l.shadows=LightShadows.Soft;
+    }
+
+    private static void AddDeskLamp(GameObject root,Vector3 p)
+    {
+        Cylinder(root,"Desk lamp weighted base",p+new Vector3(0,.035f,0),new Vector3(.24f,.035f,.24f),"BlackMetal");
+        Cylinder(root,"Desk lamp articulated stem",p+new Vector3(0,.36f,0),new Vector3(.035f,.33f,.035f),"Brass");
+        Cylinder(root,"Desk lamp shade",p+new Vector3(0,.66f,-.04f),new Vector3(.28f,.12f,.28f),"Brass");
+        Cylinder(root,"Desk lamp diffuser",p+new Vector3(0,.59f,-.04f),new Vector3(.21f,.018f,.21f),"WarmWhite");
+    }
+
+    private static void AddKeyboard(GameObject root,Vector3 p)
+    {
+        Box(root,"Mechanical keyboard chassis",p,new Vector3(.88f,.045f,.30f),"BlackMetal");
+        for(int row=0;row<5;row++) for(int col=0;col<14;col++)
+        {
+            string mat=(row==0 && col%4==0)?"Coral":"BlueLight";
+            Box(root,"Mechanical keycap",p+new Vector3(-.39f+col*.06f,.028f,-.105f+row*.052f),new Vector3(.045f,.018f,.038f),mat);
+        }
     }
 
     private static void AddDoorFrame(GameObject root, Vector3 p)
@@ -500,6 +604,7 @@ public static class CampusWorldBuilder
     private static void AddArrangementItem(GameObject root, string itemId, Vector3 p, string kind)
     {
         GameObject item = Group(root, "Draggable item · " + itemId); item.transform.position = p;
+        item.transform.rotation = Quaternion.Euler(0, Random.Range(-55f, 55f), 0);
         BoxCollider collider = item.AddComponent<BoxCollider>(); collider.size = new Vector3(0.8f, 0.8f, 0.8f);
         ArrangementItem data = item.AddComponent<ArrangementItem>(); data.itemId = itemId;
         if (kind == "microscope")
@@ -554,14 +659,23 @@ public static class CampusWorldBuilder
     {
         GameObject marker = Group(root, "Placement zone · " + itemId);
         marker.transform.position = p;
+        int slot = Mathf.RoundToInt((p.x + 1.30f) / 0.52f);
+        marker.transform.rotation = Quaternion.Euler(0, (slot % 4) * 90f, 0);
         PlacementMarker data = marker.AddComponent<PlacementMarker>(); data.expectedItemId = itemId;
         BoxCollider trigger = marker.AddComponent<BoxCollider>(); trigger.isTrigger = true; trigger.size = new Vector3(0.70f, 0.42f, 0.70f);
-        Cylinder(marker, "Blue alignment pad", p, new Vector3(0.72f, 0.012f, 0.72f), "BlueLight");
-        Cylinder(marker, "Brass center mark", p + new Vector3(0, 0.012f, 0), new Vector3(0.12f, 0.014f, 0.12f), "Brass");
-        Text(marker, "Zone label", itemId, p + new Vector3(0, 0.05f, -0.34f), 0, 0.075f, "Midnight", TextAlignmentOptions.Center);
+        Cylinder(marker, "Neon target pad", p+new Vector3(0,.085f,0), new Vector3(0.72f, 0.012f, 0.72f), "QuestNeon");
+        Cylinder(marker, "Center snap beacon", p + new Vector3(0, 0.105f, 0), new Vector3(0.16f, 0.016f, 0.16f), "WarmWhite");
+        for(int side=0;side<4;side++)
+        {
+            float a=side*Mathf.PI*.5f; Vector3 offset=new Vector3(Mathf.Sin(a)*.42f,.12f,Mathf.Cos(a)*.42f);
+            GameObject tick=Box(marker,"Pulsing neon corner · "+side,p+offset,new Vector3(.13f,.025f,.035f),"QuestNeon"); tick.transform.rotation=Quaternion.Euler(0,side*90f,0);
+        }
+        GameObject arrow = Box(marker, "Brass orientation guide", p + new Vector3(0, 0.13f, -0.20f), new Vector3(0.05f, 0.025f, 0.25f), "Brass");
+        arrow.transform.rotation = marker.transform.rotation;
+        Text(marker, "Zone label", itemId, p + new Vector3(0, 0.16f, -0.34f), 0, 0.075f, "Midnight", TextAlignmentOptions.Center);
     }
 
-    private static void AddProfessor(GameObject root, string modelFile, Vector3 position, string displayName)
+    private static void AddProfessor(GameObject root, Vector3 position, string displayName)
     {
         string professorId = displayName == "서정일 교수님" ? "Seo" : displayName == "이양민 교수님" ? "Lee" : "Ock";
         string characterName = displayName == "서정일 교수님"
@@ -574,6 +688,9 @@ public static class CampusWorldBuilder
         GameObject character = Group(root, characterName);
         character.transform.position = position;
         character.transform.rotation = Quaternion.Euler(0, 180f, 0);
+        // The bundled LowPolyOffice FBXs are standing, T-pose NPCs and do not
+        // match the seated professor concept. Keep the deliberate seated avatar
+        // construction here instead of forcing those unrelated stock models in.
         BuildProfessorBody(character, professorId);
         Text(root, "Character caption", displayName, position + new Vector3(0, 2.12f, 0.05f), 0, 0.12f, "WarmWhite", TextAlignmentOptions.Center);
     }
@@ -890,7 +1007,20 @@ public static class CampusWorldBuilder
         Text(root, "Energy drink label", "M", p + new Vector3(0, 0.17f, -0.11f), 0, 0.12f, "WarmWhite", TextAlignmentOptions.Center);
     }
 
-    private static void AddUSB(GameObject root, Vector3 p, string material, string label, bool authentic)
+    private static SearchSpot AddSearchSpot(GameObject root, string objectName, string label, Vector3 p, Vector3 size, SearchableUSB[] contents, string clue)
+    {
+        GameObject target = Box(root, "Search point · " + objectName, p, size, "Brass");
+        BoxCollider collider = target.AddComponent<BoxCollider>();
+        collider.size = Vector3.one;
+        SearchSpot spot = target.AddComponent<SearchSpot>();
+        spot.locationName = objectName;
+        spot.clue = clue;
+        spot.contents = contents;
+        Text(root, "Search label · " + objectName, "[조사] " + label, p + new Vector3(0, size.y * 0.8f, -0.04f), 0, 0.09f, "Midnight", TextAlignmentOptions.Center);
+        return spot;
+    }
+
+    private static SearchableUSB AddUSB(GameObject root, Vector3 p, string material, string label, bool authentic)
     {
         GameObject usb = Group(root, "Searchable USB · " + label);
         Box(usb, "USB body", p, new Vector3(0.28f, 0.09f, 0.12f), material);
@@ -900,6 +1030,7 @@ public static class CampusWorldBuilder
         target.GetComponent<Renderer>().enabled = false;
         target.AddComponent<BoxCollider>();
         SearchableUSB searchable = usb.AddComponent<SearchableUSB>(); searchable.isAuthentic = authentic; searchable.description = label;
+        return searchable;
     }
 
     private static void AddMicroscope(GameObject root, Vector3 p)
