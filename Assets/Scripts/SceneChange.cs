@@ -20,11 +20,16 @@ public class SceneChange : MonoBehaviour
 
     private bool isPlayerNearby = false;
     private bool isTransitioning = false;
+    private bool blockedMessage;
+    private Collider proximityTrigger;
+    private PlayerMove player;
     private Texture2D fadeTexture;
     private float alpha = 0.0f;
 
     private void Awake()
     {
+        foreach (Collider candidate in GetComponents<Collider>())
+            if (candidate.isTrigger) { proximityTrigger = candidate; break; }
         fadeTexture = new Texture2D(1, 1);
         fadeTexture.SetPixel(0, 0, Color.black);
         fadeTexture.Apply();
@@ -37,6 +42,7 @@ public class SceneChange : MonoBehaviour
     {
         if (other.GetComponentInParent<PlayerMove>() == null) return;
         isPlayerNearby = true;
+        blockedMessage = false;
         
         if (promptTextUI != null) promptTextUI.text = promptMessage;
         
@@ -48,17 +54,31 @@ public class SceneChange : MonoBehaviour
     {
         if (other.GetComponentInParent<PlayerMove>() == null) return;
         isPlayerNearby = false;
+        blockedMessage = false;
         // 팝업 끄기
         SetActivePopup(false);
     }
 
     void Update()
     {
+        // Corridor doors share one popup, so their proximity must stay event-driven;
+        // polling every door would let an unrelated door hide the active prompt.
+        if (promptTextUI == null && player == null) player = FindFirstObjectByType<PlayerMove>();
+        if (promptTextUI == null && player != null && proximityTrigger != null)
+        {
+            bool wasNearby = isPlayerNearby;
+            isPlayerNearby = proximityTrigger.bounds.Contains(player.transform.position);
+            if (isPlayerNearby != wasNearby) blockedMessage = false;
+            if (MissionHUD.Instance != null)
+                MissionHUD.Instance.SetInteractionPrompt(isPlayerNearby ? (blockedMessage ? "먼저 세 연구실의 특별 보충 미션을 모두 완료하세요." : promptMessage) : string.Empty);
+        }
         if (isPlayerNearby && !isTransitioning && Keyboard.current != null && Keyboard.current.eKey.wasPressedThisFrame)
         {
             if (requiresAllMissions && !GameProgress.AllComplete)
             {
+                blockedMessage = true;
                 if (promptTextUI != null) promptTextUI.text = "먼저 세 연구실의 특별 보충 미션을 모두 완료하세요.";
+                else MissionHUD.Instance?.SetInteractionPrompt("먼저 세 연구실의 특별 보충 미션을 모두 완료하세요.");
                 return;
             }
             if (!string.IsNullOrEmpty(targetSceneName))

@@ -1,25 +1,73 @@
 using TMPro;
 using UnityEngine;
 using UnityEngine.UI;
+using UnityEngine.InputSystem;
 
 public sealed class FinalGradeController : MonoBehaviour
 {
     private RectTransform stamp;
     private float stampTime;
+    private Camera playerCamera;
+    private Transform assistant;
+    private bool transcriptShown;
 
     private void Start()
     {
-        BuildTranscript();
+        playerCamera = Camera.main;
+        CreateAssistant();
+        MissionHUD.Instance?.SetTitle("학과사무실  /  최종 성적표 수령");
+        MissionHUD.Instance?.SetObjective("학과 조교에게 다가가 최종 성적표를 수령하세요.");
     }
 
     private void Update()
     {
-        if (stamp == null) return;
-        stampTime += Time.unscaledDeltaTime;
-        float t = Mathf.Clamp01(stampTime / 0.5f);
-        float eased = 1f - Mathf.Pow(1f - t, 3f);
-        stamp.localScale = Vector3.one * Mathf.Lerp(2.4f, 1f, eased);
-        stamp.localRotation = Quaternion.Euler(0, 0, Mathf.Lerp(13f, -7f, eased));
+        if (!transcriptShown)
+        {
+            bool near = playerCamera != null && assistant != null && Vector3.Distance(playerCamera.transform.position, assistant.position) < 3.2f;
+            MissionHUD.Instance?.SetInteractionPrompt(near ? "[ E ] 최종 성적표를 수령" : string.Empty);
+            if (near && Keyboard.current?.eKey.wasPressedThisFrame == true)
+            {
+                transcriptShown = true;
+                MissionHUD.Instance?.SetInteractionPrompt(string.Empty);
+                MissionHUD.Instance?.Feedback("최종 성적표가 발급되었습니다.", true);
+                BuildTranscript();
+            }
+        }
+        if (stamp != null)
+        {
+            stampTime += Time.unscaledDeltaTime;
+            float t = Mathf.Clamp01(stampTime / 0.5f);
+            float eased = 1f - Mathf.Pow(1f - t, 3f);
+            stamp.localScale = Vector3.one * Mathf.Lerp(2.4f, 1f, eased);
+            stamp.localRotation = Quaternion.Euler(0, 0, Mathf.Lerp(13f, -7f, eased));
+        }
+    }
+
+    private void CreateAssistant()
+    {
+        GameObject existing = GameObject.Find("학과 조교 NPC");
+        if (existing != null) { assistant = existing.transform; return; }
+        GameObject person = new GameObject("학과 조교 NPC");
+        person.transform.position = new Vector3(0f, 0f, 2.35f);
+        assistant = person.transform;
+        Material jacket = new Material(Shader.Find("Universal Render Pipeline/Lit")) { color = new Color32(38, 61, 83, 255) };
+        Material skin = new Material(Shader.Find("Universal Render Pipeline/Lit")) { color = new Color32(224, 176, 151, 255) };
+        GameObject body = GameObject.CreatePrimitive(PrimitiveType.Capsule);
+        body.name = "Assistant uniform";
+        body.transform.SetParent(assistant, false);
+        body.transform.localPosition = new Vector3(0, 1.0f, 0);
+        body.transform.localScale = new Vector3(0.62f, 0.9f, 0.38f);
+        body.GetComponent<Renderer>().material = jacket;
+        Collider bodyCollider = body.GetComponent<Collider>();
+        if (bodyCollider != null) Destroy(bodyCollider);
+        GameObject head = GameObject.CreatePrimitive(PrimitiveType.Sphere);
+        head.name = "Assistant head";
+        head.transform.SetParent(assistant, false);
+        head.transform.localPosition = new Vector3(0, 1.95f, 0);
+        head.transform.localScale = new Vector3(0.38f, 0.46f, 0.36f);
+        head.GetComponent<Renderer>().material = skin;
+        Collider headCollider = head.GetComponent<Collider>();
+        if (headCollider != null) Destroy(headCollider);
     }
 
     private void BuildTranscript()

@@ -2,7 +2,7 @@ using System.Collections.Generic;
 using UnityEngine;
 using UnityEngine.Rendering;
 
-/// <summary>Creates a seated, photo-referenced sculpted 3D faculty avatar when a lab scene starts.</summary>
+/// <summary>Creates a standing, photo-referenced sculpted 3D faculty avatar when a lab scene starts.</summary>
 public static class ProfessorCharacterFactory
 {
     private sealed class FacultyStyle
@@ -60,11 +60,11 @@ public static class ProfessorCharacterFactory
 
         GameObject avatar = new GameObject(style.sceneObjectName);
         avatar.transform.SetPositionAndRotation(position, rotation);
-        BuildSeatedAvatar(avatar.transform, style);
+        BuildStandingAvatar(avatar.transform, style);
         Debug.Log("[ProfessorAvatar] Created sculpted 3D character: " + style.displayName + " using " + resolvedLitShader.name);
     }
 
-    private static void BuildSeatedAvatar(Transform root, FacultyStyle style)
+    private static void BuildStandingAvatar(Transform root, FacultyStyle style)
     {
         Material suit = MakeMaterial("Professor suit · " + style.id, style.suit);
         Material hair = MakeMaterial("Professor hair · " + style.id, style.hair);
@@ -73,24 +73,24 @@ public static class ProfessorCharacterFactory
         Material skin = MakeMaterial("Professor skin · " + style.id, new Color32(220, 174, 151, 255));
         Material shoe = MakeMaterial("Professor shoes · " + style.id, new Color32(32, 35, 39, 255));
 
-        Shape(root, PrimitiveType.Cube, "Tailored jacket", new Vector3(0, 1.01f, 0), new Vector3(0.62f, 0.66f, 0.38f), suit);
-        Shape(root, PrimitiveType.Sphere, "Rounded jacket shoulders", new Vector3(0, 1.29f, 0), new Vector3(0.78f, 0.31f, 0.42f), suit);
-        Shape(root, PrimitiveType.Cube, "White shirt", new Vector3(0, 1.07f, 0.201f), new Vector3(0.23f, 0.53f, 0.032f), shirt);
-        Shape(root, PrimitiveType.Cube, "Tie knot", new Vector3(0, 1.31f, 0.226f), new Vector3(0.105f, 0.105f, 0.035f), tie);
-        Shape(root, PrimitiveType.Cube, "Tie", new Vector3(0, 1.055f, 0.225f), new Vector3(0.09f, 0.34f, 0.035f), tie);
+        Shape(root, PrimitiveType.Cube, "Tailored jacket", new Vector3(0, 1.25f, 0), new Vector3(0.62f, 0.76f, 0.38f), suit);
+        Shape(root, PrimitiveType.Sphere, "Rounded jacket shoulders", new Vector3(0, 1.55f, 0), new Vector3(0.78f, 0.31f, 0.42f), suit);
+        Shape(root, PrimitiveType.Cube, "White shirt", new Vector3(0, 1.30f, 0.201f), new Vector3(0.23f, 0.63f, 0.032f), shirt);
+        Shape(root, PrimitiveType.Cube, "Tie knot", new Vector3(0, 1.58f, 0.226f), new Vector3(0.105f, 0.105f, 0.035f), tie);
+        Shape(root, PrimitiveType.Cube, "Tie", new Vector3(0, 1.27f, 0.225f), new Vector3(0.09f, 0.43f, 0.035f), tie);
 
         for (int side = -1; side <= 1; side += 2)
         {
             float x = side * 0.17f;
-            Shape(root, PrimitiveType.Cube, "Seated trouser", new Vector3(x, 0.52f, 0.29f), new Vector3(0.29f, 0.25f, 0.72f), suit);
-            Shape(root, PrimitiveType.Cube, "Lower leg", new Vector3(x, 0.26f, 0.67f), new Vector3(0.19f, 0.40f, 0.20f), suit);
-            Shape(root, PrimitiveType.Cube, "Polished shoe", new Vector3(x, 0.09f, 0.82f), new Vector3(0.23f, 0.13f, 0.36f), shoe);
-            Shape(root, PrimitiveType.Cube, "Suit sleeve", new Vector3(side * 0.33f, 1.07f, 0.36f), new Vector3(0.18f, 0.18f, 0.80f), suit);
-            Shape(root, PrimitiveType.Cube, "Shirt cuff", new Vector3(side * 0.31f, 0.94f, 0.78f), new Vector3(0.16f, 0.15f, 0.10f), shirt);
-            Shape(root, PrimitiveType.Sphere, "Hand", new Vector3(side * 0.30f, 0.91f, 0.90f), new Vector3(0.14f, 0.13f, 0.15f), skin);
+            Shape(root, PrimitiveType.Cube, "Tailored trouser", new Vector3(x, 0.66f, 0), new Vector3(0.29f, 0.78f, 0.32f), suit);
+            Shape(root, PrimitiveType.Cube, "Lower leg", new Vector3(x, 0.22f, 0.015f), new Vector3(0.20f, 0.40f, 0.22f), suit);
+            Shape(root, PrimitiveType.Cube, "Polished shoe", new Vector3(x, 0.08f, 0.10f), new Vector3(0.23f, 0.13f, 0.36f), shoe);
+            Shape(root, PrimitiveType.Cube, "Suit sleeve", new Vector3(side * 0.40f, 1.18f, 0.015f), new Vector3(0.19f, 0.63f, 0.22f), suit);
+            Shape(root, PrimitiveType.Cube, "Shirt cuff", new Vector3(side * 0.40f, 0.89f, 0.025f), new Vector3(0.18f, 0.13f, 0.20f), shirt);
+            Shape(root, PrimitiveType.Sphere, "Hand", new Vector3(side * 0.40f, 0.75f, 0.035f), new Vector3(0.15f, 0.17f, 0.16f), skin);
         }
 
-        Shape(root, PrimitiveType.Cylinder, "Neck", new Vector3(0, 1.47f, 0), new Vector3(0.14f, 0.18f, 0.14f), skin);
+        Shape(root, PrimitiveType.Cylinder, "Neck", new Vector3(0, 1.69f, 0), new Vector3(0.14f, 0.18f, 0.14f), skin);
         // A smaller, tapered head keeps the likeness human-proportioned instead of the old oversized ball.
         SculptedHead(root, skin);
         Shape(root, PrimitiveType.Sphere, "Left ear", new Vector3(-0.185f, 1.72f, 0.005f), new Vector3(0.075f, 0.11f, 0.075f), skin);

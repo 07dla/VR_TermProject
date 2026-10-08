@@ -17,7 +17,7 @@ public sealed class SearchSpot : MonoBehaviour
         foreach (SearchableUSB item in contents)
         {
             if (item == null) continue;
-            item.gameObject.SetActive(true);
+            item.Reveal();
             revealed++;
         }
         return revealed;

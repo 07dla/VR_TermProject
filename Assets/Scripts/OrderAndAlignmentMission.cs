@@ -23,11 +23,17 @@ public sealed class OrderAndAlignmentMission : MonoBehaviour
         RefreshObjective();
         MissionHUD.Instance?.SetTimer(remaining, duration);
         MissionHUD.Instance?.SetAffinity(0);
-        MissionHUD.Instance?.ShowQuestBriefing("서정일 교수님의 연구실", "연구의 기본은 규격과 정리정돈이다!", "흩어진 실험 도구 6개를 제자리에 정렬하세요.",
-            "• 중앙 조준 + 왼쪽 클릭으로 집고 이동\n• Q / E로 각도 조절 · 왼쪽 클릭으로 배치\n• 오른쪽 클릭으로 내려놓기 · 바닥 낙하는 감점\n• 주황색 가이드가 정답 위치입니다 · 제한 시간 60초", "난이도  ★★★☆☆", "♡ 0 / 100", BeginQuest);
+        MissionHUD.Instance?.ShowQuestBriefing("서정일 교수님의 연구실", "연구의 기본은 정리정돈이다!", "흩어진 실험 도구 6개를 각각 알맞은 위치에 놓으세요.",
+            "• 푸르게 빛나는 물체를 조준하고 왼쪽 클릭으로 집기\n• 집으면 주황색 가이드가 놓을 위치를 알려줍니다\n• 물체를 해당 위치에 놓으면 정리 완료\n• 오른쪽 클릭으로 내려놓기 · 제한 시간 60초", "난이도  ★★★☆☆", "♡ 0 / 100", BeginQuest);
     }
 
-    private void BeginQuest() { active = true; remaining = duration; MissionHUD.Instance?.Feedback("퀘스트 시작! 형광 가이드부터 확인하세요.", true); }
+    private void BeginQuest()
+    {
+        active = true;
+        remaining = duration;
+        foreach (ArrangementItem item in items) if (item != null) item.SetQuestGlow(true);
+        MissionHUD.Instance?.Feedback("퀘스트 시작! 푸르게 빛나는 물체를 정리하세요.", true);
+    }
 
     private void Update()
     {
@@ -46,6 +52,7 @@ public sealed class OrderAndAlignmentMission : MonoBehaviour
                 if (held != null && !held.placed)
                 {
                     HighlightTarget(held.itemId);
+                    held.SetSelected(true);
                     MissionHUD.Instance?.Feedback(held.itemId + " 선택됨 · 주황색 가이드에 맞추세요", true);
                 }
             }
@@ -63,11 +70,6 @@ public sealed class OrderAndAlignmentMission : MonoBehaviour
                 Vector3 point = ray.GetPoint(enter);
                 held.transform.position = new Vector3(point.x, 1.02f, point.z);
             }
-            if (Keyboard.current != null)
-            {
-                if (Keyboard.current.qKey.wasPressedThisFrame) held.transform.Rotate(Vector3.up, -15f, Space.World);
-                if (Keyboard.current.eKey.wasPressedThisFrame) held.transform.Rotate(Vector3.up, 15f, Space.World);
-            }
             if (Mouse.current.leftButton.wasReleasedThisFrame) TryPlace(held);
         }
     }
@@ -76,6 +78,7 @@ public sealed class OrderAndAlignmentMission : MonoBehaviour
     {
         ArrangementItem dropped = held;
         held = null;
+        dropped.SetSelected(false);
         ClearTargetHighlight();
         dropped.transform.position = new Vector3(dropped.transform.position.x, 0.12f, dropped.transform.position.z);
         score = Mathf.Max(0, score - 15);
@@ -87,6 +90,7 @@ public sealed class OrderAndAlignmentMission : MonoBehaviour
     private void TryPlace(ArrangementItem item)
     {
         held = null;
+        item.SetSelected(false);
         ClearTargetHighlight();
         PlacementMarker best = null;
         float bestDistance = float.MaxValue;
@@ -97,12 +101,11 @@ public sealed class OrderAndAlignmentMission : MonoBehaviour
             if (distance < bestDistance) { bestDistance = distance; best = marker; }
         }
         bool correctZone = best != null && best.expectedItemId == item.itemId && bestDistance <= best.snapRadius;
-        bool aligned = correctZone && Quaternion.Angle(item.transform.rotation, best.transform.rotation) <= 14f;
-        if (correctZone && aligned)
+        if (correctZone)
         {
             item.transform.position = best.transform.position;
-            item.transform.rotation = best.transform.rotation;
             item.placed = true; best.occupied = true; score = Mathf.Min(100, score + 17);
+            item.SetQuestGlow(false);
             MissionHUD.Instance?.SetAffinity(score);
             MissionHUD.Instance?.Feedback("음, 자네 제법 기본기가 되어있군!", true);
             if (AllPlaced()) Finish(true);
@@ -114,12 +117,13 @@ public sealed class OrderAndAlignmentMission : MonoBehaviour
             item.transform.rotation = item.originalRotation;
             score = Mathf.Max(0, score - (correctZone ? 12 : 8));
             MissionHUD.Instance?.SetAffinity(score);
-            MissionHUD.Instance?.Feedback(correctZone ? "흠흠… 모서리 각도까지 맞추게. Q / E로 회전할 수 있네." : "흠흠… 지정 구역과 규격을 다시 확인하게.", false);
+            MissionHUD.Instance?.Feedback("흠흠… 이 물체에 맞는 주황색 위치에 놓게.", false);
         }
     }
 
     private void HighlightTarget(string itemId)
     {
+        foreach (ArrangementItem item in items) if (item != null) item.SetSelected(item == held);
         foreach (PlacementMarker marker in markers)
             if (marker != null) marker.SetTargeted(!marker.occupied && marker.expectedItemId == itemId);
     }
@@ -140,13 +144,14 @@ public sealed class OrderAndAlignmentMission : MonoBehaviour
     {
         int placed = 0;
         foreach (ArrangementItem item in items) if (item.placed) placed++;
-        MissionHUD.Instance?.SetObjective("정렬 " + placed + "/" + items.Length + "  ·  조준해 드래그, Q/E로 방향을 황동 가이드에 맞추세요.");
+        MissionHUD.Instance?.SetObjective("정리 " + placed + "/" + items.Length + "  ·  각 물체를 주황색 가이드 위치에 놓으세요.");
     }
 
     private void Finish(bool success)
     {
         complete = true;
         GameProgress.Complete("Seo", score);
+        if (!success) MissionHUD.Instance?.ShowTimeOver();
         MissionHUD.Instance?.SetObjective(success ? "미션 완료 · 복도로 나가 다음 연구실을 선택하세요." : "시간 종료 · 배치 점수를 기록했습니다. 복도로 돌아가세요.");
         MissionHUD.Instance?.Feedback(success ? "정리 완료  ·  " + score + "점" : "시간 종료", success);
     }

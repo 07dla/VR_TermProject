@@ -688,8 +688,8 @@ public static class CampusWorldBuilder
         GameObject character = Group(root, characterName);
         character.transform.position = position;
         character.transform.rotation = Quaternion.Euler(0, 180f, 0);
-        // The bundled LowPolyOffice FBXs are standing, T-pose NPCs and do not
-        // match the seated professor concept. Keep the deliberate seated avatar
+        // The bundled LowPolyOffice FBXs are T-pose NPCs and do not
+        // match the custom faculty style. Keep the deliberate standing avatar
         // construction here instead of forcing those unrelated stock models in.
         BuildProfessorBody(character, professorId);
         Text(root, "Character caption", displayName, position + new Vector3(0, 2.12f, 0.05f), 0, 0.12f, "WarmWhite", TextAlignmentOptions.Center);
@@ -701,25 +701,25 @@ public static class CampusWorldBuilder
         string hair = professorId == "Seo" ? "ProfessorHairSeo" : professorId == "Lee" ? "ProfessorHairLee" : "ProfessorHairOck";
         string tie = professorId == "Seo" ? "ProfessorTieSeo" : professorId == "Lee" ? "ProfessorTieLee" : "ProfessorTieOck";
 
-        ProfessorPrimitive(character, PrimitiveType.Cube, "Tailored jacket", new Vector3(0, 1.01f, 0), new Vector3(0.62f, 0.66f, 0.38f), suit);
-        ProfessorPrimitive(character, PrimitiveType.Sphere, "Jacket shoulders", new Vector3(0, 1.29f, 0), new Vector3(0.78f, 0.31f, 0.42f), suit);
-        ProfessorPrimitive(character, PrimitiveType.Cube, "White shirt", new Vector3(0, 1.07f, 0.201f), new Vector3(0.23f, 0.53f, 0.032f), "ProfessorShirt");
-        ProfessorPrimitive(character, PrimitiveType.Cube, "Tie knot", new Vector3(0, 1.31f, 0.226f), new Vector3(0.105f, 0.105f, 0.035f), tie);
-        ProfessorPrimitive(character, PrimitiveType.Cube, "Tie", new Vector3(0, 1.055f, 0.225f), new Vector3(0.09f, 0.34f, 0.035f), tie);
+        ProfessorPrimitive(character, PrimitiveType.Cube, "Tailored jacket", new Vector3(0, 1.25f, 0), new Vector3(0.62f, 0.76f, 0.38f), suit);
+        ProfessorPrimitive(character, PrimitiveType.Sphere, "Jacket shoulders", new Vector3(0, 1.55f, 0), new Vector3(0.78f, 0.31f, 0.42f), suit);
+        ProfessorPrimitive(character, PrimitiveType.Cube, "White shirt", new Vector3(0, 1.30f, 0.201f), new Vector3(0.23f, 0.63f, 0.032f), "ProfessorShirt");
+        ProfessorPrimitive(character, PrimitiveType.Cube, "Tie knot", new Vector3(0, 1.58f, 0.226f), new Vector3(0.105f, 0.105f, 0.035f), tie);
+        ProfessorPrimitive(character, PrimitiveType.Cube, "Tie", new Vector3(0, 1.27f, 0.225f), new Vector3(0.09f, 0.43f, 0.035f), tie);
 
-        ProfessorPrimitive(character, PrimitiveType.Cube, "Seated trousers left", new Vector3(-0.17f, 0.52f, 0.29f), new Vector3(0.29f, 0.25f, 0.72f), suit);
-        ProfessorPrimitive(character, PrimitiveType.Cube, "Seated trousers right", new Vector3(0.17f, 0.52f, 0.29f), new Vector3(0.29f, 0.25f, 0.72f), suit);
+        ProfessorPrimitive(character, PrimitiveType.Cube, "Tailored trousers left", new Vector3(-0.17f, 0.66f, 0), new Vector3(0.29f, 0.78f, 0.32f), suit);
+        ProfessorPrimitive(character, PrimitiveType.Cube, "Tailored trousers right", new Vector3(0.17f, 0.66f, 0), new Vector3(0.29f, 0.78f, 0.32f), suit);
         for (int side = -1; side <= 1; side += 2)
         {
             float x = side * 0.17f;
-            ProfessorPrimitive(character, PrimitiveType.Cube, "Lower leg", new Vector3(x, 0.26f, 0.67f), new Vector3(0.19f, 0.40f, 0.20f), suit);
-            ProfessorPrimitive(character, PrimitiveType.Cube, "Polished shoe", new Vector3(x, 0.09f, 0.82f), new Vector3(0.23f, 0.13f, 0.36f), "BlackMetal");
-            ProfessorPrimitive(character, PrimitiveType.Cube, "Suit sleeve", new Vector3(side * 0.33f, 1.07f, 0.36f), new Vector3(0.18f, 0.18f, 0.80f), suit);
-            ProfessorPrimitive(character, PrimitiveType.Cube, "Shirt cuff", new Vector3(side * 0.31f, 0.94f, 0.78f), new Vector3(0.16f, 0.15f, 0.10f), "ProfessorShirt");
-            ProfessorPrimitive(character, PrimitiveType.Sphere, "Hand", new Vector3(side * 0.30f, 0.91f, 0.90f), new Vector3(0.14f, 0.13f, 0.15f), "ProfessorSkin");
+            ProfessorPrimitive(character, PrimitiveType.Cube, "Lower leg", new Vector3(x, 0.22f, 0.015f), new Vector3(0.20f, 0.40f, 0.22f), suit);
+            ProfessorPrimitive(character, PrimitiveType.Cube, "Polished shoe", new Vector3(x, 0.08f, 0.10f), new Vector3(0.23f, 0.13f, 0.36f), "BlackMetal");
+            ProfessorPrimitive(character, PrimitiveType.Cube, "Suit sleeve", new Vector3(side * 0.40f, 1.18f, 0.015f), new Vector3(0.19f, 0.63f, 0.22f), suit);
+            ProfessorPrimitive(character, PrimitiveType.Cube, "Shirt cuff", new Vector3(side * 0.40f, 0.89f, 0.025f), new Vector3(0.18f, 0.13f, 0.20f), "ProfessorShirt");
+            ProfessorPrimitive(character, PrimitiveType.Sphere, "Hand", new Vector3(side * 0.40f, 0.75f, 0.035f), new Vector3(0.15f, 0.17f, 0.16f), "ProfessorSkin");
         }
 
-        ProfessorPrimitive(character, PrimitiveType.Cylinder, "Neck", new Vector3(0, 1.47f, 0), new Vector3(0.14f, 0.18f, 0.14f), "ProfessorSkin");
+        ProfessorPrimitive(character, PrimitiveType.Cylinder, "Neck", new Vector3(0, 1.69f, 0), new Vector3(0.14f, 0.18f, 0.14f), "ProfessorSkin");
         SculptedProfessorHead(character);
         ProfessorPrimitive(character, PrimitiveType.Sphere, "Left ear", new Vector3(-0.185f, 1.72f, 0.005f), new Vector3(0.075f, 0.11f, 0.075f), "ProfessorSkin");
         ProfessorPrimitive(character, PrimitiveType.Sphere, "Right ear", new Vector3(0.185f, 1.72f, 0.005f), new Vector3(0.075f, 0.11f, 0.075f), "ProfessorSkin");
@@ -1004,7 +1004,7 @@ public static class CampusWorldBuilder
     {
         Cylinder(root, "Energy drink · Monster", p + new Vector3(0, 0.16f, 0), new Vector3(0.11f, 0.16f, 0.11f), "Can");
         Cylinder(root, "Can rim", p + new Vector3(0, 0.32f, 0), new Vector3(0.10f, 0.012f, 0.10f), "Brass");
-        Text(root, "Energy drink label", "M", p + new Vector3(0, 0.17f, -0.11f), 0, 0.12f, "WarmWhite", TextAlignmentOptions.Center);
+        Text(root, "Energy drink label", "M\nENERGY", p + new Vector3(0, 0.17f, -0.11f), 0, 0.075f, "WarmWhite", TextAlignmentOptions.Center);
     }
 
     private static SearchSpot AddSearchSpot(GameObject root, string objectName, string label, Vector3 p, Vector3 size, SearchableUSB[] contents, string clue)
@@ -1016,7 +1016,7 @@ public static class CampusWorldBuilder
         spot.locationName = objectName;
         spot.clue = clue;
         spot.contents = contents;
-        Text(root, "Search label · " + objectName, "[조사] " + label, p + new Vector3(0, size.y * 0.8f, -0.04f), 0, 0.09f, "Midnight", TextAlignmentOptions.Center);
+        Text(root, "Search label · " + objectName, "[Q] " + label + " 열기", p + new Vector3(0, size.y * 0.8f, -0.04f), 0, 0.09f, "Midnight", TextAlignmentOptions.Center);
         return spot;
     }
 

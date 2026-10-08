@@ -3,6 +3,7 @@ using UnityEngine;
 using UnityEngine.UI;
 using UnityEngine.SceneManagement;
 using System;
+using System.Text.RegularExpressions;
 
 [ExecuteAlways]
 public sealed class MissionHUD : MonoBehaviour
@@ -12,6 +13,10 @@ public sealed class MissionHUD : MonoBehaviour
     private TextMeshProUGUI titleText;
     private TextMeshProUGUI objectiveText;
     private TextMeshProUGUI timerText;
+    private TextMeshProUGUI sceneTimerText;
+    private TextMeshProUGUI centerStageTimerText;
+    private string sceneTimerPrefix = string.Empty;
+    private bool sceneTimerUsesUnpaddedMinutes;
     private TextMeshProUGUI feedbackText;
     private Image timerFill;
     private float feedbackUntil;
@@ -26,6 +31,10 @@ public sealed class MissionHUD : MonoBehaviour
     private GameObject rapidReplyRoot;
     private TextMeshProUGUI rapidReplyTimerText;
     private Action<bool> rapidReplyCallback;
+    private RectTransform timeOverStamp;
+    private GameObject timeOverRoot;
+    private float timeOverStarted;
+    private float timeOverUntil;
 
     private static readonly Color Navy = new Color32(18, 31, 47, 235);
     private static readonly Color Blue = new Color32(54, 133, 193, 255);
@@ -40,6 +49,29 @@ public sealed class MissionHUD : MonoBehaviour
         if (!Application.isPlaying) return;
         Instance = this;
         ProfessorCharacterFactory.ApplyToStage(SceneManager.GetActiveScene().name);
+        GameObject sceneTimer = GameObject.Find("Text_Timer");
+        if (sceneTimer != null)
+        {
+            sceneTimerText = sceneTimer.GetComponent<TextMeshProUGUI>();
+            if (sceneTimerText != null)
+            {
+                Match timeSuffix = Regex.Match(sceneTimerText.text, @"\d{1,2}:\d{2}\s*$");
+                if (timeSuffix.Success) sceneTimerPrefix = sceneTimerText.text.Substring(0, timeSuffix.Index);
+            }
+        }
+        // Keep Seo's original centered red timer alongside the HUD timer.
+        string activeSceneName = SceneManager.GetActiveScene().name;
+        if (activeSceneName == "01_Stage_Seo")
+        {
+            sceneTimerUsesUnpaddedMinutes = sceneTimerText != null;
+            if (sceneTimerText != null) sceneTimerText.color = Color.red;
+        }
+        else if (activeSceneName == "02_Stage_Lee" || activeSceneName == "03_Stage_Ock")
+        {
+            if (sceneTimerText != null) sceneTimerText.enabled = false;
+            sceneTimerText = null;
+            sceneTimerPrefix = string.Empty;
+        }
         BuildCanvas();
     }
 
@@ -47,7 +79,18 @@ public sealed class MissionHUD : MonoBehaviour
     public void SetObjective(string objective) { if (objectiveText != null) objectiveText.text = objective; }
     public void SetTimer(float remaining, float total)
     {
-        if (timerText != null) timerText.text = Mathf.CeilToInt(remaining).ToString("00") + "s";
+        int secondsRemaining = Mathf.Max(0, Mathf.CeilToInt(remaining));
+        string time = (secondsRemaining / 60).ToString("00") + ":" + (secondsRemaining % 60).ToString("00");
+        if (timerText != null) timerText.text = time;
+        if (sceneTimerText != null)
+        {
+            string sceneTime = sceneTimerUsesUnpaddedMinutes
+                ? (secondsRemaining / 60).ToString() + ":" + (secondsRemaining % 60).ToString("00")
+                : time;
+            sceneTimerText.text = sceneTimerPrefix + sceneTime;
+        }
+        if (centerStageTimerText != null)
+            centerStageTimerText.text = "Timer " + (secondsRemaining / 60).ToString() + ":" + (secondsRemaining % 60).ToString("00");
         if (timerFill != null) timerFill.fillAmount = total <= 0 ? 0 : Mathf.Clamp01(remaining / total);
     }
     public void SetAffinity(float value)
@@ -55,6 +98,24 @@ public sealed class MissionHUD : MonoBehaviour
         float v=Mathf.Clamp(value,0,100);
         if(affinityText!=null) affinityText.text="호감도  "+Mathf.RoundToInt(v)+" / 100";
         if(affinityFill!=null) affinityFill.fillAmount=v/100f;
+    }
+
+    public void HideTimerDisplay()
+    {
+        Canvas canvas = GetComponentInChildren<Canvas>();
+        if (canvas != null)
+        {
+            string[] timerElements = { "Timer plate", "Timer caption", "Timer value", "Timer progress" };
+            foreach (string elementName in timerElements)
+            {
+                Transform element = canvas.transform.Find(elementName);
+                if (element != null) element.gameObject.SetActive(false);
+            }
+        }
+        if (centerStageTimerText != null) centerStageTimerText.gameObject.SetActive(false);
+        if (sceneTimerText != null) sceneTimerText.gameObject.SetActive(false);
+        timerText = null;
+        timerFill = null;
     }
     public void Feedback(string message, bool positive)
     {
@@ -66,9 +127,45 @@ public sealed class MissionHUD : MonoBehaviour
 
     private void Update()
     {
+        if (rapidReplyOpen && (UnityEngine.InputSystem.Keyboard.current?.enterKey.wasPressedThisFrame == true || UnityEngine.InputSystem.Keyboard.current?.numpadEnterKey.wasPressedThisFrame == true))
+        {
+            ResolveRapidReply(true);
+            return;
+        }
         if (modalOpen && (UnityEngine.InputSystem.Keyboard.current?.enterKey.wasPressedThisFrame == true || UnityEngine.InputSystem.Keyboard.current?.numpadEnterKey.wasPressedThisFrame == true)) AcceptQuest(pendingAccept);
         if(modalOpen && UnityEngine.InputSystem.Mouse.current?.leftButton.wasPressedThisFrame==true && acceptRect!=null && RectTransformUtility.RectangleContainsScreenPoint(acceptRect,UnityEngine.InputSystem.Mouse.current.position.ReadValue())) AcceptQuest(pendingAccept);
         if (feedbackText != null && Time.unscaledTime > feedbackUntil) feedbackText.text = string.Empty;
+        if (timeOverStamp != null)
+        {
+            float age = Time.unscaledTime - timeOverStarted;
+            float t = Mathf.Clamp01(age / 0.34f);
+            float eased = 1f - Mathf.Pow(1f - t, 3f);
+            timeOverStamp.localScale = Vector3.one * Mathf.Lerp(2.2f, 1f, eased);
+            if (Time.unscaledTime >= timeOverUntil)
+            {
+                if (timeOverRoot != null) Destroy(timeOverRoot);
+                timeOverStamp = null;
+                timeOverRoot = null;
+            }
+        }
+    }
+
+    public void ShowTimeOver()
+    {
+        if (timeOverRoot != null) Destroy(timeOverRoot);
+        Canvas sourceCanvas = GetComponentInChildren<Canvas>();
+        if (sourceCanvas == null) return;
+        GameObject overlay = new GameObject("Time Over stamp", typeof(RectTransform), typeof(CanvasGroup));
+        timeOverRoot = overlay;
+        overlay.transform.SetParent(sourceCanvas.transform, false);
+        Stretch(overlay.GetComponent<RectTransform>());
+        Panel(overlay.transform, "Time Over flash", new Vector2(.5f, .5f), new Vector2(.5f, .5f), Vector2.zero, new Vector2(850, 190), new Color32(95, 26, 30, 220));
+        TextMeshProUGUI label = Label(overlay.transform, "Time Over text", "TIME OVER", 84, new Color32(255, 225, 207, 255), TextAlignmentOptions.Center,
+            new Vector2(.5f, .5f), new Vector2(.5f, .5f), Vector2.zero, new Vector2(820, 150));
+        timeOverStamp = label.rectTransform;
+        timeOverStamp.localScale = Vector3.one * 2.2f;
+        timeOverStarted = Time.unscaledTime;
+        timeOverUntil = timeOverStarted + 1.8f;
     }
 
     private void BuildCanvas()
@@ -79,16 +176,29 @@ public sealed class MissionHUD : MonoBehaviour
         CanvasScaler scaler = canvasObject.AddComponent<CanvasScaler>(); scaler.uiScaleMode = CanvasScaler.ScaleMode.ScaleWithScreenSize; scaler.referenceResolution = new Vector2(1920, 1080); scaler.matchWidthOrHeight = 0.5f;
         canvasObject.AddComponent<GraphicRaycaster>();
 
+        string activeSceneName = SceneManager.GetActiveScene().name;
+        if (activeSceneName == "02_Stage_Lee" || activeSceneName == "03_Stage_Ock")
+        {
+            centerStageTimerText = Label(canvasObject.transform, "Centered red stage timer", "Timer 1:00", 50, Color.red, TextAlignmentOptions.Center,
+                new Vector2(0.5f, 1), new Vector2(0.5f, 1), new Vector2(0, -50), new Vector2(1000, 80));
+            centerStageTimerText.fontStyle = FontStyles.Bold;
+        }
+
         Panel(canvasObject.transform, "Top rail", new Vector2(0, 1), new Vector2(0, 1), new Vector2(48, -42), new Vector2(760, 112), Navy);
         titleText = Label(canvasObject.transform, "Mission title", "DONG-A  /  CSE FIELDWORK", 28, Ivory, TextAlignmentOptions.Left,
             new Vector2(0, 1), new Vector2(0, 1), new Vector2(78, -57), new Vector2(690, 42));
         objectiveText = Label(canvasObject.transform, "Mission objective", "", 22, new Color32(202, 215, 223, 255), TextAlignmentOptions.Left,
             new Vector2(0, 1), new Vector2(0, 1), new Vector2(78, -96), new Vector2(690, 38));
-        Panel(canvasObject.transform, "Timer plate", new Vector2(1, 1), new Vector2(1, 1), new Vector2(-52, -48), new Vector2(180, 94), Navy);
-        timerText = Label(canvasObject.transform, "Timer value", "60s", 35, Gold, TextAlignmentOptions.Center,
-            new Vector2(1, 1), new Vector2(1, 1), new Vector2(-142, -47), new Vector2(140, 58));
-        GameObject fillObj = Panel(canvasObject.transform, "Timer progress", new Vector2(1, 1), new Vector2(1, 1), new Vector2(-52, -93), new Vector2(140, 8), Blue);
-        timerFill = fillObj.GetComponent<Image>(); timerFill.type = Image.Type.Filled; timerFill.fillMethod = Image.FillMethod.Horizontal; timerFill.fillOrigin = (int)Image.OriginHorizontal.Left;
+        if (sceneTimerText == null || sceneTimerUsesUnpaddedMinutes)
+        {
+            Panel(canvasObject.transform, "Timer plate", new Vector2(1, 1), new Vector2(1, 1), new Vector2(-52, -48), new Vector2(180, 94), Navy);
+            Label(canvasObject.transform, "Timer caption", "남은 시간", 16, Ivory, TextAlignmentOptions.Center,
+                new Vector2(1, 1), new Vector2(1, 1), new Vector2(-72, -18), new Vector2(140, 24));
+            timerText = Label(canvasObject.transform, "Timer value", "01:00", 32, Gold, TextAlignmentOptions.Center,
+                new Vector2(1, 1), new Vector2(1, 1), new Vector2(-72, -55), new Vector2(140, 40));
+            GameObject fillObj = Panel(canvasObject.transform, "Timer progress", new Vector2(1, 1), new Vector2(1, 1), new Vector2(-52, -90), new Vector2(140, 7), Blue);
+            timerFill = fillObj.GetComponent<Image>(); timerFill.type = Image.Type.Filled; timerFill.fillMethod = Image.FillMethod.Horizontal; timerFill.fillOrigin = (int)Image.OriginHorizontal.Left;
+        }
         affinityText=Label(canvasObject.transform,"Professor affinity","호감도  0 / 100",15,Gold,TextAlignmentOptions.Center,new Vector2(1,1),new Vector2(1,1),new Vector2(-52,-118),new Vector2(180,26));
         GameObject affBg=Panel(canvasObject.transform,"Affinity gauge plate",new Vector2(1,1),new Vector2(1,1),new Vector2(-52,-145),new Vector2(142,7),Navy);
         GameObject affBar=Panel(affBg.transform,"Affinity gauge",new Vector2(0,0),new Vector2(0,0),Vector2.zero,new Vector2(142,7),new Color32(255,130,167,255));
@@ -129,8 +239,7 @@ public sealed class MissionHUD : MonoBehaviour
             new Vector2(.5f,.5f), new Vector2(.5f,.5f), new Vector2(0, 56), new Vector2(650, 48));
         rapidReplyTimerText = Label(rapidReplyRoot.transform, "Reply countdown", "응답 제한  2.0초", 18, new Color32(255, 160, 136, 255), TextAlignmentOptions.Center,
             new Vector2(.5f,.5f), new Vector2(.5f,.5f), new Vector2(0, 11), new Vector2(620, 30));
-        AddRapidReplyButton(rapidReplyRoot.transform, new Vector2(-170, -76), "네, 교수님!", true);
-        AddRapidReplyButton(rapidReplyRoot.transform, new Vector2(170, -76), "잠시만요…", false);
+        AddRapidReplyButton(rapidReplyRoot.transform, new Vector2(0, -76), "네, 교수님!  [ Enter ]", true);
     }
 
     public void SetRapidReplyCountdown(float seconds)
@@ -155,13 +264,13 @@ public sealed class MissionHUD : MonoBehaviour
     private void AddRapidReplyButton(Transform parent, Vector2 position, string text, bool affirmative)
     {
         GameObject buttonObject = Panel(parent, "Reply choice · " + text, new Vector2(.5f,.5f), new Vector2(.5f,.5f), position,
-            new Vector2(270, 64), affirmative ? new Color32(40, 128, 119, 255) : new Color32(91, 71, 70, 255));
+            new Vector2(360, 64), affirmative ? new Color32(40, 128, 119, 255) : new Color32(91, 71, 70, 255));
         Image image = buttonObject.GetComponent<Image>();
         image.raycastTarget = true;
         Button button = buttonObject.AddComponent<Button>();
         button.targetGraphic = image;
         Label(buttonObject.transform, "Reply label", text, 22, Color.white, TextAlignmentOptions.Center,
-            new Vector2(.5f,.5f), new Vector2(.5f,.5f), Vector2.zero, new Vector2(260, 56));
+            new Vector2(.5f,.5f), new Vector2(.5f,.5f), Vector2.zero, new Vector2(350, 56));
         button.onClick.AddListener(() => ResolveRapidReply(affirmative));
     }
 

@@ -1,5 +1,6 @@
 using UnityEngine;
 using UnityEngine.InputSystem;
+using UnityEngine.SceneManagement;
 
 [RequireComponent(typeof(CharacterController))]
 public sealed class PlayerMove : MonoBehaviour
@@ -10,26 +11,56 @@ public sealed class PlayerMove : MonoBehaviour
     [SerializeField] private float gravity = -18f;
     [SerializeField] private float pitchLimit = 82f;
     [SerializeField] private bool lockCursorOnStart = true;
+    [SerializeField] private float fallRespawnY = -8f;
 
     private CharacterController controller;
     private float pitch;
     private float verticalVelocity;
+    private Vector3 spawnPosition;
+    private Quaternion spawnRotation;
+    private bool landingStoryOpen;
+    private HubLandingStory landingStory;
 
     private void Awake()
     {
         controller = GetComponent<CharacterController>();
+        spawnPosition = transform.position;
+        spawnRotation = transform.rotation;
         if (GetComponent<GameplayBloom>() == null) gameObject.AddComponent<GameplayBloom>();
+        if (SceneManager.GetActiveScene().name == "00_Hub_Corridor")
+        {
+            gameObject.AddComponent<HallwayStudentInteraction>();
+            landingStory = gameObject.AddComponent<HubLandingStory>();
+            landingStoryOpen = landingStory.IsOpen;
+        }
         Vector3 euler = transform.localEulerAngles;
         pitch = euler.x > 180f ? euler.x - 360f : euler.x;
     }
 
     private void Start()
     {
-        if (lockCursorOnStart) SetCursorLocked(true);
+        if (landingStoryOpen) SetCursorLocked(false);
+        else if (lockCursorOnStart) SetCursorLocked(true);
     }
 
     private void Update()
     {
+        if (transform.position.y < fallRespawnY)
+        {
+            controller.enabled = false;
+            transform.SetPositionAndRotation(spawnPosition, spawnRotation);
+            controller.enabled = true;
+            verticalVelocity = 0f;
+        }
+        if (landingStoryOpen)
+        {
+            if (landingStory == null || !landingStory.IsOpen)
+            {
+                landingStoryOpen = false;
+                if (lockCursorOnStart) SetCursorLocked(true);
+            }
+            return;
+        }
         if (MissionHUD.Instance != null && MissionHUD.Instance.ModalOpen)
         {
             Cursor.lockState=CursorLockMode.None; Cursor.visible=true; return;
@@ -61,6 +92,14 @@ public sealed class PlayerMove : MonoBehaviour
         verticalVelocity += gravity * Time.deltaTime;
         Vector3 horizontal = (transform.right * move.x + transform.forward * move.y) * moveSpeed;
         controller.Move((horizontal + Vector3.up * verticalVelocity) * Time.deltaTime);
+    }
+
+    public void RespawnAtStart()
+    {
+        controller.enabled = false;
+        transform.SetPositionAndRotation(spawnPosition, spawnRotation);
+        controller.enabled = true;
+        verticalVelocity = 0f;
     }
 
     private static void SetCursorLocked(bool locked)
