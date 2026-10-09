@@ -25,6 +25,13 @@ public class SceneChange : MonoBehaviour
     private PlayerMove player;
     private Texture2D fadeTexture;
     private float alpha = 0.0f;
+    private bool doorAlreadyOpen;
+
+    private void Start()
+    {
+        if (targetSceneName == "04_Ending_Office" && requiresAllMissions && GameProgress.AllComplete)
+            UnlockDepartmentOffice();
+    }
 
     private void Awake()
     {
@@ -101,7 +108,7 @@ public class SceneChange : MonoBehaviour
     {
         isTransitioning = true;
         float duration = 0.8f;
-        float elapsed = 0;
+        float elapsed = 0f;
 
         while (elapsed < duration)
         {
@@ -113,12 +120,175 @@ public class SceneChange : MonoBehaviour
         SceneManager.LoadScene(targetSceneName);
     }
 
+    private void UnlockDepartmentOffice()
+    {
+        doorAlreadyOpen = true;
+        // Keep the door leaf visible, parked open beside the entrance so the office
+        // reads as an open door rather than an empty hole in the wall.
+        transform.position += new Vector3(2.05f, 0f, 0f);
+        transform.rotation *= Quaternion.Euler(0f, 90f, 0f);
+        foreach (Collider candidate in GetComponents<Collider>())
+            if (!candidate.isTrigger) candidate.enabled = false;
+        CreatePortalFrame();
+
+        // The doorway is now visibly clear; warm light and a short banner point
+        // the player toward the final transcript scene when they return to the hub.
+        GameObject beacon = new GameObject("Department office · golden guidance light");
+        beacon.transform.position = new Vector3(0f, 2.45f, 13.55f);
+        beacon.transform.rotation = Quaternion.LookRotation(Vector3.back, Vector3.up);
+        Light light = beacon.AddComponent<Light>();
+        light.type = LightType.Spot;
+        light.color = new Color32(255, 195, 105, 255);
+        light.intensity = 0f;
+        light.range = 16f;
+        light.spotAngle = 62f;
+        light.shadows = LightShadows.Soft;
+        StartCoroutine(FadeInPortalLight(light));
+
+        GameObject portal = GameObject.Find("End portal canopy");
+        if (portal != null)
+        {
+            Renderer portalRenderer = portal.GetComponent<Renderer>();
+            if (portalRenderer != null)
+            {
+                Material material = portalRenderer.material;
+                if (material.HasProperty("_EmissionColor"))
+                {
+                    material.EnableKeyword("_EMISSION");
+                    material.SetColor("_EmissionColor", new Color(1f, 0.48f, 0.12f) * 2.2f);
+                }
+            }
+        }
+
+
+        MissionHUD.Instance?.SetObjective("세 미션 완료! 금빛으로 열린 학과사무실로 가서 최종 성적표를 받으세요.");
+        ShowFinalRouteBanner();
+    }
+
+    private void CreatePortalFrame()
+    {
+        GameObject frame = new GameObject("Department office · golden door frame");
+        Shader glowShader = Shader.Find("Universal Render Pipeline/Lit");
+        if (glowShader == null) glowShader = Shader.Find("Standard");
+        Material glow = new Material(glowShader);
+        glow.color = new Color32(255, 198, 83, 255);
+        glow.EnableKeyword("_EMISSION");
+        glow.SetColor("_EmissionColor", new Color(1f, 0.43f, 0.08f) * 2.6f);
+        AddFrameBeam(frame.transform, "Left", new Vector3(-1.24f, 1.5f, 14.48f), new Vector3(0.075f, 3.02f, 0.10f), glow);
+        AddFrameBeam(frame.transform, "Right", new Vector3(1.24f, 1.5f, 14.48f), new Vector3(0.075f, 3.02f, 0.10f), glow);
+        AddFrameBeam(frame.transform, "Header", new Vector3(0f, 3.01f, 14.48f), new Vector3(2.55f, 0.075f, 0.10f), glow);
+        AddFrameBeam(frame.transform, "Threshold", new Vector3(0f, 0.025f, 14.48f), new Vector3(2.48f, 0.045f, 0.22f), glow);
+        frame.AddComponent<PortalFramePulse>().Initialize(frame.GetComponentsInChildren<Renderer>());
+    }
+
+    private static void AddFrameBeam(Transform parent, string label, Vector3 position, Vector3 scale, Material material)
+    {
+        GameObject beam = GameObject.CreatePrimitive(PrimitiveType.Cube);
+        beam.name = "Office frame · " + label;
+        beam.transform.SetParent(parent, false);
+        beam.transform.position = position;
+        beam.transform.localScale = scale;
+        beam.GetComponent<Renderer>().sharedMaterial = material;
+        Collider collider = beam.GetComponent<Collider>();
+        if (collider != null) Destroy(collider);
+    }
+
+    private System.Collections.IEnumerator FadeInPortalLight(Light portalLight)
+    {
+        float elapsed = 0f;
+        while (elapsed < 0.8f && portalLight != null)
+        {
+            elapsed += Time.unscaledDeltaTime;
+            portalLight.intensity = Mathf.Lerp(0f, 4.2f, Mathf.Clamp01(elapsed / 0.8f));
+            yield return null;
+        }
+    }
+
+    private void ShowFinalRouteBanner()
+    {
+        GameObject canvasObject = new GameObject("Final route unlocked banner", typeof(RectTransform), typeof(Canvas), typeof(CanvasScaler));
+        Canvas canvas = canvasObject.GetComponent<Canvas>();
+        canvas.renderMode = RenderMode.ScreenSpaceOverlay;
+        canvas.sortingOrder = 70;
+        CanvasScaler scaler = canvasObject.GetComponent<CanvasScaler>();
+        scaler.uiScaleMode = CanvasScaler.ScaleMode.ScaleWithScreenSize;
+        scaler.referenceResolution = new Vector2(1920, 1080);
+        scaler.matchWidthOrHeight = 0.5f;
+
+        GameObject panel = new GameObject("Golden route announcement", typeof(RectTransform), typeof(CanvasRenderer), typeof(Image), typeof(CanvasGroup));
+        panel.transform.SetParent(canvasObject.transform, false);
+        RectTransform panelRect = panel.GetComponent<RectTransform>();
+        panelRect.anchorMin = panelRect.anchorMax = new Vector2(0.5f, 1f);
+        panelRect.pivot = new Vector2(0.5f, 1f);
+        panelRect.anchoredPosition = new Vector2(0f, -108f);
+        panelRect.sizeDelta = new Vector2(970f, 78f);
+        panel.GetComponent<Image>().color = new Color32(14, 29, 43, 238);
+
+        GameObject labelObject = new GameObject("Final route announcement text", typeof(RectTransform), typeof(CanvasRenderer), typeof(TextMeshProUGUI));
+        labelObject.transform.SetParent(panel.transform, false);
+        RectTransform labelRect = labelObject.GetComponent<RectTransform>();
+        labelRect.anchorMin = Vector2.zero;
+        labelRect.anchorMax = Vector2.one;
+        labelRect.offsetMin = new Vector2(20f, 4f);
+        labelRect.offsetMax = new Vector2(-20f, -4f);
+        TextMeshProUGUI label = labelObject.GetComponent<TextMeshProUGUI>();
+        label.font = TMP_Settings.defaultFontAsset;
+        label.text = "세 미션 완료!  금빛을 따라 학과사무실로 오세요  ·  문이 열렸습니다";
+        label.fontSize = 25f;
+        label.color = new Color32(255, 220, 151, 255);
+        label.alignment = TextAlignmentOptions.Center;
+        label.textWrappingMode = TextWrappingModes.Normal;
+        label.raycastTarget = false;
+        StartCoroutine(FadeOutRouteBanner(canvasObject));
+    }
+
+    private System.Collections.IEnumerator FadeOutRouteBanner(GameObject banner)
+    {
+        CanvasGroup group = banner.GetComponentInChildren<CanvasGroup>();
+        yield return new WaitForSecondsRealtime(5f);
+        float elapsed = 0f;
+        while (elapsed < 0.75f && banner != null && group != null)
+        {
+            elapsed += Time.unscaledDeltaTime;
+            group.alpha = 1f - Mathf.Clamp01(elapsed / 0.75f);
+            yield return null;
+        }
+        if (banner != null) Destroy(banner);
+    }
+
     private void OnGUI()
     {
         if (isTransitioning)
         {
             GUI.color = new Color(0, 0, 0, alpha);
             GUI.DrawTexture(new Rect(0, 0, Screen.width, Screen.height), fadeTexture);
+        }
+    }
+}
+
+/// <summary>Warm emissive trim that breathes gently around the unlocked office doorway.</summary>
+public sealed class PortalFramePulse : MonoBehaviour
+{
+    private Renderer[] pieces;
+    private MaterialPropertyBlock block;
+    private static readonly int EmissionColor = Shader.PropertyToID("_EmissionColor");
+
+    public void Initialize(Renderer[] renderers)
+    {
+        pieces = renderers;
+        block = new MaterialPropertyBlock();
+    }
+
+    private void Update()
+    {
+        if (pieces == null) return;
+        float pulse = 1.7f + Mathf.Sin(Time.unscaledTime * 2.5f) * 0.38f;
+        foreach (Renderer piece in pieces)
+        {
+            if (piece == null || !piece.enabled) continue;
+            piece.GetPropertyBlock(block);
+            block.SetColor(EmissionColor, new Color(1f, 0.47f, 0.12f) * pulse);
+            piece.SetPropertyBlock(block);
         }
     }
 }

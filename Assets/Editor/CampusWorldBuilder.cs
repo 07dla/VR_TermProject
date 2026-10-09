@@ -13,12 +13,15 @@ public static class CampusWorldBuilder
     private const string RootName = "WORLD_ART_GENERATED";
     private const string MaterialFolder = "Assets/Materials/World";
     private const string KoreanFontPath = "Assets/Materials/World/FA_AppleGothic_KoreanDynamic.asset";
+    private const string OfficeKoreanFontPath = "Assets/Materials/World/FA_AppleGothic_OfficeDynamic.asset";
+    private const string OfficePrefabPath = "Assets/VNB - Office Set/Prefabs/Office/";
     private static readonly Dictionary<string, Material> Mats = new Dictionary<string, Material>();
     private static TMP_FontAsset KoreanFont;
 
     [MenuItem("VR Term Project/Build Polished Environments")]
     public static void BuildAll()
     {
+        if (!EditorUtility.DisplayDialog("Rebuild every game scene?", "This rebuilds the corridor and all three professor rooms as well as the ending office. Use Rebuild Department Office Only to update the ending scene safely.", "Rebuild all scenes", "Cancel")) return;
         EnsureMaterials();
         EnsureKoreanFont();
         BuildHall();
@@ -46,6 +49,28 @@ public static class CampusWorldBuilder
         BuildSeoLab();
         AssetDatabase.SaveAssets();
         Debug.Log("[CampusWorldBuilder] Rebuilt only the Seo research lab.");
+    }
+
+    [MenuItem("VR Term Project/Rebuild Department Office Only")]
+    public static void RebuildDepartmentOfficeOnly()
+    {
+        EnsureOfficeMaterials(); EnsureOfficeKoreanFont(); BuildEndingOffice(); AssetDatabase.SaveAssets();
+        EditorSceneManager.OpenScene("Assets/Scene/04_Ending_Office.unity", OpenSceneMode.Single);
+        Debug.Log("Rebuilt only the department office ending scene.");
+    }
+
+    private static void EnsureOfficeKoreanFont()
+    {
+        KoreanFont=AssetDatabase.LoadAssetAtPath<TMP_FontAsset>(OfficeKoreanFontPath);
+        if(KoreanFont!=null && KoreanFont.atlasTextures!=null && KoreanFont.atlasTextures.Length>0 && KoreanFont.atlasTextures[0]!=null)return;
+        Font source=AssetDatabase.LoadAssetAtPath<Font>("Assets/AppleGothic.ttf");
+        if(source==null){Debug.LogError("AppleGothic.ttf is missing; office labels need a Korean font.");return;}
+        KoreanFont=TMP_FontAsset.CreateFontAsset(source,90,9,GlyphRenderMode.SDFAA,2048,2048,AtlasPopulationMode.Dynamic,true);
+        if(KoreanFont==null){Debug.LogError("Could not create the office Korean font.");return;}
+        KoreanFont.name="FA_AppleGothic_OfficeDynamic"; AssetDatabase.CreateAsset(KoreanFont,OfficeKoreanFontPath);
+        if(KoreanFont.material!=null)AssetDatabase.AddObjectToAsset(KoreanFont.material,OfficeKoreanFontPath);
+        if(KoreanFont.atlasTextures!=null)foreach(Texture2D atlas in KoreanFont.atlasTextures)if(atlas!=null)AssetDatabase.AddObjectToAsset(atlas,OfficeKoreanFontPath);
+        EditorUtility.SetDirty(KoreanFont);
     }
 
     private static void EnsureKoreanFont()
@@ -77,6 +102,26 @@ public static class CampusWorldBuilder
                 if (atlas != null) AssetDatabase.AddObjectToAsset(atlas, KoreanFontPath);
         EditorUtility.SetDirty(KoreanFont);
         AssetDatabase.SaveAssets();
+    }
+
+    private static void EnsureOfficeMaterials()
+    {
+        if (!AssetDatabase.IsValidFolder(MaterialFolder)) AssetDatabase.CreateFolder("Assets/Materials", "World");
+        Mats.Clear();
+        string[] names = { "Terrazzo", "Ivory", "WarmWhite", "Oak", "OakLight", "Brass", "BlackMetal", "GlassBlue", "Midnight", "Blue", "Green", "Paper", "Coral", "Screen", "Whiteboard" };
+        foreach (string n in names) Mats[n] = AssetDatabase.LoadAssetAtPath<Material>(MaterialFolder + "/M_" + n + ".mat");
+        AddMat("OfficeFloor", new Color32(174,183,185,255), .18f);
+        AddMat("OfficeWall", new Color32(187,201,202,255), .14f);
+        AddMat("OfficeFeature", new Color32(44,72,81,255), .24f);
+        AddMat("OfficeWood", new Color32(91,68,55,255), .34f);
+        AddMat("OfficeWoodLight", new Color32(153,121,91,255), .28f);
+        AddMat("OfficeNavy", new Color32(28,46,62,255), .26f);
+        AddMat("OfficeBrass", new Color32(183,148,85,255), .66f);
+        AddMat("OfficePaper", new Color32(238,236,224,255), .08f);
+        AddMat("OfficeScreen", new Color32(20,34,45,255), .35f, new Color(.08f,.22f,.3f));
+        Mats["Terrazzo"]=Mats["OfficeFloor"]; Mats["Ivory"]=Mats["OfficeWall"]; Mats["WarmWhite"]=Mats["OfficePaper"];
+        Mats["Oak"]=Mats["OfficeWood"]; Mats["OakLight"]=Mats["OfficeWoodLight"]; Mats["Brass"]=Mats["OfficeBrass"];
+        Mats["Midnight"]=Mats["OfficeNavy"]; Mats["Blue"]=Mats["OfficeFeature"]; Mats["Screen"]=Mats["OfficeScreen"];
     }
 
     private static void EnsureMaterials()
@@ -177,8 +222,9 @@ public static class CampusWorldBuilder
     private static void Save(string path, GameObject root)
     {
         Scene scene = root.scene;
-        ConfigureScene(scene.name == "02_Stage_Lee" ? 0.18f : scene.name.Contains("Stage") ? 0.55f : 0.72f);
+        ConfigureScene(scene.name == "02_Stage_Lee" ? 0.18f : scene.name.Contains("Stage") ? 0.55f : scene.name == "04_Ending_Office" ? 0.48f : 0.72f);
         if(scene.name=="02_Stage_Lee") { RenderSettings.ambientLight=new Color(.13f,.17f,.24f); RenderSettings.fogColor=new Color(.055f,.075f,.11f); RenderSettings.fogDensity=.012f; }
+        if(scene.name=="04_Ending_Office") { RenderSettings.ambientLight=new Color(.43f,.50f,.55f); RenderSettings.fogColor=new Color(.58f,.65f,.68f); RenderSettings.fogDensity=.003f; }
         EditorSceneManager.MarkSceneDirty(scene);
         EditorSceneManager.SaveScene(scene, path);
     }
@@ -453,24 +499,122 @@ public static class CampusWorldBuilder
     private static void BuildEndingOffice()
     {
         GameObject root = NewRoot("Assets/Scene/04_Ending_Office.unity");
-        BuildLabShell(root, "컴퓨터공학과 학과사무실", "Brass");
-        Desk(root, new Vector3(0, 0, 1.3f), "Reception counter", "OakLight");
-        AddMonitor(root, new Vector3(0, 1.2f, 0.6f), 0);
-        Text(root, "Final grade board", "2026학년도 2학기 최종성적표", new Vector3(0, 2.4f, 6.67f), 0, 0.36f, "Midnight", TextAlignmentOptions.Center);
-        EditorBuildSettings.scenes = new[] {
-            new EditorBuildSettingsScene("Assets/Scene/00_Hub_Corridor.unity", true),
-            new EditorBuildSettingsScene("Assets/Scene/01_Stage_Seo.unity", true),
-            new EditorBuildSettingsScene("Assets/Scene/02_Stage_Lee.unity", true),
-            new EditorBuildSettingsScene("Assets/Scene/03_Stage_Ock.unity", true),
-            new EditorBuildSettingsScene("Assets/Scene/04_Ending_Office.unity", true)
-        };
-        Whiteboard(root, new Vector3(-4.95f, 2.3f, 2.2f), 90f, "DEPARTMENT OF COMPUTER ENGINEERING", "성적 확인 창구\n졸업 / 장학 / 대학원 상담");
-        Shelf(root, new Vector3(4.5f, 0, 2.6f), "Award archive", 4);
-        AddRoomPlant(root, new Vector3(-4.5f, 0, -3.2f));
-        GameObject hud = new GameObject("HUD · Final transcript"); hud.transform.SetParent(root.transform, false); hud.AddComponent<MissionHUD>().koreanFont = KoreanFont;
-        GameObject results = new GameObject("Final grade controller"); results.transform.SetParent(root.transform, false); results.AddComponent<FinalGradeController>();
-        AddRoomCamera("04_Ending_Office");
-        Save("Assets/Scene/04_Ending_Office.unity", root);
+        BuildLabShell(root, "컴퓨터공학과 학과 행정실 · 성적/졸업 상담", "OfficeBrass");
+        SetOfficeMaterial(root,"Polished floor","OfficeFloor"); SetOfficeMaterial(root,"Area rug","OfficeNavy");
+        Transform runner=FindOfficePart(root,"Area rug"); if(runner!=null) runner.localScale=new Vector3(3.0f,.025f,11.4f);
+        SetOfficeMaterial(root,"Left wall","OfficeWall"); SetOfficeMaterial(root,"Right wall","OfficeWall");
+        SetOfficeMaterial(root,"Back wall","OfficeFeature"); SetOfficeMaterial(root,"Ceiling","OfficePaper");
+        foreach (Transform t in root.GetComponentsInChildren<Transform>(true)) if (t.name=="Ceiling light diffuser") t.gameObject.SetActive(false);
+
+        // Cool sage walls, walnut service wall and a clear central aisle make this read as an admin suite.
+        Box(root,"Office walnut feature wall",new Vector3(0,1.65f,7.48f),new Vector3(11.1f,3.0f,.09f),"OfficeWood");
+        Box(root,"Office upper feature panel",new Vector3(0,3.13f,7.48f),new Vector3(11.1f,.82f,.08f),"OfficeFeature");
+        Box(root,"Office brass wall rail",new Vector3(0,2.68f,7.53f),new Vector3(11f,.035f,.04f),"OfficeBrass");
+        Box(root,"Admin identity plaque",new Vector3(0,3.15f,7.39f),new Vector3(7.6f,.76f,.12f),"OfficeNavy");
+        Box(root,"Admin identity plaque · gold rule",new Vector3(0,3.53f,7.31f),new Vector3(7.5f,.025f,.025f),"OfficeBrass");
+        Text(root,"Office identity plaque","DONG-A UNIVERSITY  ·  COMPUTER ENGINEERING",new Vector3(0,3.25f,7.25f),0,.17f,"OfficePaper",TextAlignmentOptions.Center);
+        Text(root,"Office identity subtitle","학과 행정실  /  STUDENT SERVICES",new Vector3(0,2.98f,7.25f),0,.14f,"OfficePaper",TextAlignmentOptions.Center);
+
+        // Four staff stations line opposite side walls and face inward; no classroom rows.
+        OfficeWorkstation(root,new Vector3(-4.42f,0,1.35f),true,"수강·학적"); OfficeWorkstation(root,new Vector3(-4.42f,0,4.05f),true,"졸업·장학");
+        OfficeWorkstation(root,new Vector3(4.42f,0,1.35f),false,"성적·증명"); OfficeWorkstation(root,new Vector3(4.42f,0,4.05f),false,"학생 상담");
+        Box(root,"Reception stone counter",new Vector3(0,1.02f,5.95f),new Vector3(4.6f,.14f,.92f),"OfficeWoodLight");
+        Box(root,"Reception paneled front",new Vector3(0,.53f,5.56f),new Vector3(4.45f,.86f,.12f),"OfficeNavy");
+        Box(root,"Reception brass inlay",new Vector3(0,.98f,5.47f),new Vector3(4.52f,.035f,.035f),"OfficeBrass");
+        AddMonitor(root,new Vector3(-.92f,1.1f,6.14f),0); AddMonitor(root,new Vector3(.92f,1.1f,6.14f),0);
+        Text(root,"Reception service label","민원 접수  ·  성적 / 졸업 / 장학",new Vector3(0,.59f,5.47f),0,.115f,"OfficePaper",TextAlignmentOptions.Center);
+        OfficeCabinet(root,new Vector3(-4.65f,0,5.95f),"학적 기록 보관함"); OfficeCabinet(root,new Vector3(4.65f,0,5.95f),"성적 기록 보관함");
+        OfficeNotice(root,new Vector3(-5.59f,2.55f,-2.4f),90f,"행정 안내","수강 변경 기간\n성적 이의 신청\n졸업 사정 일정");
+        OfficeNotice(root,new Vector3(5.59f,2.55f,2.6f),-90f,"민원 접수","운영 09:00–17:00\n점심 12:00–13:00\n온라인 증명 발급");
+        AddOfficeClock(root,new Vector3(5.57f,3.45f,-3.1f));
+        OfficeAsset(root,"Chair_Conference_Teal",new Vector3(-4.45f,0,-4.0f),-90f,.72f,"Waiting lounge chair 1");
+        OfficeAsset(root,"Chair_Conference_Teal",new Vector3(-4.45f,0,-2.35f),-90f,.72f,"Waiting lounge chair 2");
+        Cylinder(root,"Waiting side table",new Vector3(-3.45f,.48f,-3.25f),new Vector3(.52f,.06f,.52f),"OfficeWoodLight");
+        Box(root,"Brochure stand",new Vector3(3.95f,.55f,-4.55f),new Vector3(.72f,1.0f,.16f),"OfficeNavy");
+        Text(root,"Brochure stand label","학사 안내",new Vector3(3.95f,.65f,-4.64f),0,.10f,"OfficePaper",TextAlignmentOptions.Center);
+        for(int i=0;i<3;i++){ float z=-1.7f+i*2.8f; Cylinder(root,"Warm office pendant "+i,new Vector3(0,4.12f,z),new Vector3(.62f,.12f,.62f),"OfficeBrass"); AddPointLight(root,"Office pendant pool "+i,new Vector3(0,3.95f,z),new Color(1f,.83f,.62f),1.15f,5.5f); }
+        AddRoomPlant(root,new Vector3(1.8f,0,-5.25f)); AddRoomPlant(root,new Vector3(-1.8f,0,-5.25f));
+        GameObject hud=new GameObject("HUD · Final transcript"); hud.transform.SetParent(root.transform,false); hud.AddComponent<MissionHUD>().koreanFont=KoreanFont;
+        GameObject results=new GameObject("Final grade controller"); results.transform.SetParent(root.transform,false); results.AddComponent<FinalGradeController>();
+        AddRoomCamera("04_Ending_Office"); Save("Assets/Scene/04_Ending_Office.unity",root);
+    }
+
+    private static void OfficeWorkstation(GameObject root,Vector3 c,bool left,string label)
+    {
+        float side=left?1f:-1f; float yaw=left?-90f:90f;
+        OfficeAsset(root,"desk_2_alternative_modern",c,yaw,.72f,label+" desk");
+        OfficeAsset(root,"computer_new",c+new Vector3(side*.18f,1.0f,-.28f),yaw,.58f,label+" computer");
+        OfficeAsset(root,"phone",c+new Vector3(side*.20f,1.0f,.58f),yaw,.58f,label+" phone");
+        if(label=="졸업·장학") OfficeAsset(root,"printer",c+new Vector3(side*.30f,1.0f,-.82f),yaw,.48f,label+" printer");
+        OfficeAsset(root,"standard_office_chair_1",c+new Vector3(side*1.20f,0,0),yaw,.72f,label+" staff chair");
+        Text(root,label+" · service label",label,c+new Vector3(0,1.24f,1.08f),yaw,.085f,"OfficeNavy",TextAlignmentOptions.Center);
+        AddPointLight(root,label+" · desk task light",c+new Vector3(-side*.35f,1.5f,.72f),new Color(1f,.78f,.50f),.48f,2.2f);
+    }
+
+    private static GameObject OfficeAsset(GameObject root,string assetName,Vector3 p,float yaw,float scale,string displayName)
+    {
+        GameObject prefab=AssetDatabase.LoadAssetAtPath<GameObject>(OfficePrefabPath+assetName+".prefab");
+        if(prefab==null)prefab=AssetDatabase.LoadAssetAtPath<GameObject>("Assets/LowPolyOfficeProps_LITE/Prefabs/"+assetName+".prefab");
+        if(prefab==null)prefab=AssetDatabase.LoadAssetAtPath<GameObject>("Assets/VNB - Office Set/Prefabs/Furniture/"+assetName+".prefab");
+        if(prefab==null){Debug.LogWarning("Office prefab not found: "+assetName);return null;}
+        GameObject instance=(GameObject)PrefabUtility.InstantiatePrefab(prefab,root.transform);
+        instance.name=displayName; instance.transform.position=p; instance.transform.rotation=Quaternion.Euler(0,yaw,0); instance.transform.localScale=Vector3.one*scale;
+        foreach(Renderer renderer in instance.GetComponentsInChildren<Renderer>(true))
+        {
+            Material[] materials=renderer.sharedMaterials; bool changed=false;
+            for(int i=0;i<materials.Length;i++){Material converted=GetOfficeCompatibleMaterial(materials[i]); if(converted!=materials[i]){materials[i]=converted;changed=true;}}
+            if(changed)renderer.sharedMaterials=materials;
+        }
+        return instance;
+    }
+
+    private static Material GetOfficeCompatibleMaterial(Material source)
+    {
+        if(source==null || source.shader==null || source.shader.name.Contains("Universal Render Pipeline"))return source;
+        Shader urp=Shader.Find("Universal Render Pipeline/Lit"); if(urp==null)return source;
+        const string folder="Assets/Materials/World/OfficeImported";
+        if(!AssetDatabase.IsValidFolder(folder))AssetDatabase.CreateFolder("Assets/Materials/World","OfficeImported");
+        string sourcePath=AssetDatabase.GetAssetPath(source); string key=string.IsNullOrEmpty(sourcePath)?source.name:AssetDatabase.AssetPathToGUID(sourcePath);
+        string path=folder+"/Office_"+key+".mat";
+        Material converted=AssetDatabase.LoadAssetAtPath<Material>(path); if(converted!=null)return converted;
+        converted=new Material(source){name="Office_"+source.name}; converted.shader=urp;
+        if(source.HasProperty("_MainTex")){Texture tex=source.GetTexture("_MainTex");converted.SetTexture("_BaseMap",tex);converted.SetTextureScale("_BaseMap",source.GetTextureScale("_MainTex"));converted.SetTextureOffset("_BaseMap",source.GetTextureOffset("_MainTex"));}
+        Color tint=source.HasProperty("_Color")?source.GetColor("_Color"):Color.white; converted.SetColor("_BaseColor",tint);
+        if(source.HasProperty("_Metallic"))converted.SetFloat("_Metallic",source.GetFloat("_Metallic"));
+        if(source.HasProperty("_Glossiness"))converted.SetFloat("_Smoothness",source.GetFloat("_Glossiness"));
+        if(source.HasProperty("_BumpMap"))converted.SetTexture("_BumpMap",source.GetTexture("_BumpMap"));
+        if(source.IsKeywordEnabled("_EMISSION") && source.HasProperty("_EmissionColor")){converted.EnableKeyword("_EMISSION");converted.SetColor("_EmissionColor",source.GetColor("_EmissionColor"));}
+        AssetDatabase.CreateAsset(converted,path); return converted;
+    }
+
+    private static void OfficeCabinet(GameObject root,Vector3 c,string label)
+    {
+        OfficeAsset(root,"file_cabinet_medium",c,0,.62f,label);
+        Text(root,label+" · archive label",label,c+new Vector3(0,2.35f,-.48f),0,.075f,"OfficePaper",TextAlignmentOptions.Center);
+    }
+
+    private static void OfficeNotice(GameObject root,Vector3 p,float yaw,string title,string body)
+    {
+        Quaternion r=Quaternion.Euler(0,yaw,0); GameObject frame=Box(root,title+" · frame",p,new Vector3(2.4f,1.6f,.12f),"OfficeWood");frame.transform.rotation=r;
+        GameObject board=Box(root,title+" · felt board",p+r*new Vector3(0,0,-.075f),new Vector3(2.25f,1.45f,.025f),"OfficeFeature");board.transform.rotation=r;
+        Text(root,title+" · title",title,p+r*new Vector3(0,.42f,-.11f),yaw,.14f,"OfficePaper",TextAlignmentOptions.Center);
+        Text(root,title+" · notice",body,p+r*new Vector3(0,-.15f,-.11f),yaw,.105f,"OfficePaper",TextAlignmentOptions.Center);
+    }
+
+    private static void AddOfficeClock(GameObject root,Vector3 p)
+    {
+        OfficeAsset(root,"clock",p,90f,.72f,"Admin wall clock · office asset");
+    }
+
+    private static void SetOfficeMaterial(GameObject root,string objectName,string materialName)
+    {
+        foreach(Transform t in root.GetComponentsInChildren<Transform>(true)) if(t.name==objectName){Renderer r=t.GetComponent<Renderer>();if(r!=null)r.sharedMaterial=Mats[materialName];return;}
+    }
+
+    private static Transform FindOfficePart(GameObject root,string objectName)
+    {
+        foreach(Transform t in root.GetComponentsInChildren<Transform>(true)) if(t.name==objectName)return t;
+        return null;
     }
 
     private static void BuildLabShell(GameObject root, string title, string accent)

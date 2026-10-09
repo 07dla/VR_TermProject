@@ -48,6 +48,15 @@ public sealed class MissionHUD : MonoBehaviour
         // caused stacked professor roots every time the scene was rebuilt.
         if (!Application.isPlaying) return;
         Instance = this;
+        // The ending office has its own transcript interaction and should not
+        // inherit the timed professor-mission HUD from the persistent hub.
+        if (SceneManager.GetActiveScene().name == "04_Ending_Office")
+        {
+            foreach (MissionHUD hud in FindObjectsOfType<MissionHUD>(true))
+                foreach (Canvas existingCanvas in hud.GetComponentsInChildren<Canvas>(true))
+                    existingCanvas.enabled = false;
+            return;
+        }
         ProfessorCharacterFactory.ApplyToStage(SceneManager.GetActiveScene().name);
         GameObject sceneTimer = GameObject.Find("Text_Timer");
         if (sceneTimer != null)
