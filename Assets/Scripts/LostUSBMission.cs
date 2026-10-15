@@ -169,7 +169,8 @@ public sealed class LostUSBMission : MonoBehaviour
         MissionHUD.Instance?.SetInteractionPrompt(string.Empty);
         GameProgress.Complete("Ock", score);
         if (!success) MissionHUD.Instance?.ShowTimeOver();
-        MissionHUD.Instance?.SetObjective(success ? "미션 완료 · 복도로 나가 학과사무실로 향하세요." : "시간 종료 · 점수를 기록했습니다. 복도로 돌아가세요.");
-        if (!success) MissionHUD.Instance?.Feedback("시간이 다 됐습니다.", false);
+        MissionHUD.Instance?.SetObjective(success ? string.Empty : "시간 종료 · 점수를 기록했습니다. 복도로 돌아가세요.");
+        if (success) MissionHUD.Instance?.ShowMissionClear(score);
+        else MissionHUD.Instance?.Feedback("시간이 다 됐습니다.", false);
     }
 }

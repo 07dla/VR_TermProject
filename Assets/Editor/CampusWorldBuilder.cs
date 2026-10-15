@@ -108,7 +108,7 @@ public static class CampusWorldBuilder
     {
         if (!AssetDatabase.IsValidFolder(MaterialFolder)) AssetDatabase.CreateFolder("Assets/Materials", "World");
         Mats.Clear();
-        string[] names = { "Terrazzo", "Ivory", "WarmWhite", "Oak", "OakLight", "Brass", "BlackMetal", "GlassBlue", "Midnight", "Blue", "Green", "Paper", "Coral", "Screen", "Whiteboard" };
+        string[] names = { "Terrazzo", "Ivory", "WarmWhite", "Oak", "OakLight", "Brass", "BlackMetal", "GlassBlue", "Midnight", "Blue", "BlueLight", "Green", "Paper", "Coral", "Screen", "Whiteboard" };
         foreach (string n in names) Mats[n] = AssetDatabase.LoadAssetAtPath<Material>(MaterialFolder + "/M_" + n + ".mat");
         AddMat("OfficeFloor", new Color32(174,183,185,255), .18f);
         AddMat("OfficeWall", new Color32(187,201,202,255), .14f);

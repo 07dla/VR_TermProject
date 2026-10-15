@@ -91,7 +91,7 @@ public sealed class FinalGradeController : MonoBehaviour
         CanvasScaler scaler = canvasObject.GetComponent<CanvasScaler>();
         scaler.uiScaleMode = CanvasScaler.ScaleMode.ScaleWithScreenSize;
         scaler.referenceResolution = new Vector2(1920, 1080);
-        GameObject panel = MakePanel(canvasObject.transform, "Prompt plate", new Color32(14, 29, 43, 238), new Vector2(0, 72), new Vector2(620, 78));
+        GameObject panel = MakePanel(canvasObject.transform, "Prompt plate", new Color32(14, 29, 43, 238), new Vector2(0, 72), new Vector2(620, 78)).gameObject;
         TMP_FontAsset font = MissionHUD.Instance != null && MissionHUD.Instance.koreanFont != null
             ? MissionHUD.Instance.koreanFont : TMP_Settings.defaultFontAsset;
         interactionPrompt = MakeLabel(panel.transform, "Prompt text", "[ E ]  최종 성적표를 수령", 27,

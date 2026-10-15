@@ -177,6 +177,22 @@ public sealed class MissionHUD : MonoBehaviour
         timeOverUntil = timeOverStarted + 1.8f;
     }
 
+    public void ShowMissionClear(int score)
+    {
+        Canvas sourceCanvas = GetComponentInChildren<Canvas>();
+        if (sourceCanvas == null) return;
+
+        GameObject overlay = new GameObject("Mission Clear overlay", typeof(RectTransform));
+        overlay.transform.SetParent(sourceCanvas.transform, false);
+        Stretch(overlay.GetComponent<RectTransform>());
+        Panel(overlay.transform, "Mission Clear background", new Vector2(.5f, .5f), new Vector2(.5f, .5f),
+            Vector2.zero, Vector2.zero, new Color32(8, 16, 26, 205));
+        Label(overlay.transform, "Mission Clear title", "MISSION CLEAR!", 76, Gold, TextAlignmentOptions.Center,
+            new Vector2(.5f, .5f), new Vector2(.5f, .5f), new Vector2(0, 70), new Vector2(1200, 120));
+        Label(overlay.transform, "Mission Clear score", "SCORE  " + score + " / 100", 42, Ivory, TextAlignmentOptions.Center,
+            new Vector2(.5f, .5f), new Vector2(.5f, .5f), new Vector2(0, -35), new Vector2(900, 80));
+    }
+
     private void BuildCanvas()
     {
         GameObject canvasObject = new GameObject("HUD · Campus field notes");

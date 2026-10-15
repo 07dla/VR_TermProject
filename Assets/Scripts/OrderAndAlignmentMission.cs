@@ -153,6 +153,7 @@ public sealed class OrderAndAlignmentMission : MonoBehaviour
         GameProgress.Complete("Seo", score);
         if (!success) MissionHUD.Instance?.ShowTimeOver();
         MissionHUD.Instance?.SetObjective(success ? "미션 완료 · 복도로 나가 다음 연구실을 선택하세요." : "시간 종료 · 배치 점수를 기록했습니다. 복도로 돌아가세요.");
-        MissionHUD.Instance?.Feedback(success ? "정리 완료  ·  " + score + "점" : "시간 종료", success);
+        if (success) MissionHUD.Instance?.ShowMissionClear(score);
+        else MissionHUD.Instance?.Feedback("시간 종료", false);
     }
 }
