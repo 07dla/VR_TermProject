@@ -3,6 +3,7 @@ using UnityEngine;
 using UnityEngine.UI;
 using UnityEngine.SceneManagement;
 using System;
+using System.Collections.Generic;
 using System.Text.RegularExpressions;
 
 [ExecuteAlways]
@@ -31,6 +32,12 @@ public sealed class MissionHUD : MonoBehaviour
     private GameObject rapidReplyRoot;
     private TextMeshProUGUI rapidReplyTimerText;
     private Action<bool> rapidReplyCallback;
+    private GameObject qteKeyPromptRoot;
+    private TextMeshProUGUI qteKeyPromptText;
+    private GameObject shieldVisualRoot;
+    private GameObject worldInteractionPromptRoot;
+    private TextMeshProUGUI worldInteractionPromptText;
+    private Transform worldInteractionPromptTarget;
     private RectTransform timeOverStamp;
     private GameObject timeOverRoot;
     private float timeOverStarted;
@@ -40,6 +47,41 @@ public sealed class MissionHUD : MonoBehaviour
     private static readonly Color Blue = new Color32(54, 133, 193, 255);
     private static readonly Color Ivory = new Color32(247, 242, 226, 255);
     private static readonly Color Gold = new Color32(224, 186, 101, 255);
+
+    private static readonly HashSet<string> SolidFurnitureParts = new HashSet<string>
+    {
+        "Desk top", "Desk drawer", "Desk modesty panel", "Desk leg",
+        "Chair cushion", "Chair back", "Chair base", "Chair column",
+        "Shelf board", "Shelf upright", "Door leaf",
+        "Corridor bench seat", "Fire safety cabinet", "Research refrigerator",
+        "Reception stone counter", "Waiting side table", "Advisor chair"
+    };
+
+    [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.AfterSceneLoad)]
+    private static void RegisterFurnitureCollisionSetup()
+    {
+        SceneManager.sceneLoaded -= EnsureFurnitureColliders;
+        SceneManager.sceneLoaded += EnsureFurnitureColliders;
+        EnsureFurnitureColliders(SceneManager.GetActiveScene(), LoadSceneMode.Single);
+    }
+
+    private static void EnsureFurnitureColliders(Scene scene, LoadSceneMode mode)
+    {
+        int added = 0;
+        foreach (GameObject part in FindObjectsByType<GameObject>(FindObjectsSortMode.None))
+        {
+            if (part.scene != scene || !SolidFurnitureParts.Contains(part.name) || part.GetComponent<Collider>() != null) continue;
+            MeshFilter meshFilter = part.GetComponent<MeshFilter>();
+            if (meshFilter == null || meshFilter.sharedMesh == null || part.GetComponent<MeshRenderer>() == null) continue;
+
+            BoxCollider collider = part.AddComponent<BoxCollider>();
+            collider.center = meshFilter.sharedMesh.bounds.center;
+            collider.size = meshFilter.sharedMesh.bounds.size;
+            added++;
+        }
+
+        if (added > 0) Debug.Log("[FurnitureCollision] Added " + added + " solid furniture colliders in " + scene.name + ".");
+    }
 
     private void Awake()
     {
@@ -209,6 +251,16 @@ public sealed class MissionHUD : MonoBehaviour
             centerStageTimerText.fontStyle = FontStyles.Bold;
         }
 
+        if (activeSceneName == "02_Stage_Lee")
+        {
+            qteKeyPromptRoot = Panel(canvasObject.transform, "Lee QTE key prompt", new Vector2(1, .5f), new Vector2(1, .5f),
+                new Vector2(-292, -205), new Vector2(216, 76), new Color32(35, 92, 176, 150));
+            qteKeyPromptText = Label(qteKeyPromptRoot.transform, "Lee QTE key prompt text", "", 28,
+                new Color32(255, 239, 92, 220), TextAlignmentOptions.Center, new Vector2(.5f, .5f), new Vector2(.5f, .5f),
+                Vector2.zero, new Vector2(204, 68));
+            qteKeyPromptRoot.SetActive(false);
+        }
+
         Panel(canvasObject.transform, "Top rail", new Vector2(0, 1), new Vector2(0, 1), new Vector2(48, -42), new Vector2(760, 112), Navy);
         titleText = Label(canvasObject.transform, "Mission title", "DONG-A  /  CSE FIELDWORK", 28, Ivory, TextAlignmentOptions.Left,
             new Vector2(0, 1), new Vector2(0, 1), new Vector2(78, -57), new Vector2(690, 42));
@@ -241,6 +293,114 @@ public sealed class MissionHUD : MonoBehaviour
     public void SetInteractionPrompt(string message) { if (interactionText != null) interactionText.text = message; }
     public bool ModalOpen => modalOpen;
     public bool RapidReplyOpen => rapidReplyOpen;
+
+    public void SetWorldInteractionPrompt(Transform target, string message)
+    {
+        if (target == null || string.IsNullOrEmpty(message))
+        {
+            if (worldInteractionPromptRoot != null) worldInteractionPromptRoot.SetActive(false);
+            worldInteractionPromptTarget = null;
+            return;
+        }
+
+        if (worldInteractionPromptRoot == null)
+        {
+            worldInteractionPromptRoot = new GameObject("World interaction prompt", typeof(RectTransform), typeof(Canvas), typeof(CanvasScaler));
+            worldInteractionPromptRoot.transform.SetParent(transform, false);
+            Canvas canvas = worldInteractionPromptRoot.GetComponent<Canvas>();
+            canvas.renderMode = RenderMode.WorldSpace;
+            canvas.worldCamera = Camera.main;
+            canvas.sortingOrder = 40;
+            CanvasScaler scaler = worldInteractionPromptRoot.GetComponent<CanvasScaler>();
+            scaler.dynamicPixelsPerUnit = 12f;
+            RectTransform rootRect = worldInteractionPromptRoot.GetComponent<RectTransform>();
+            rootRect.sizeDelta = new Vector2(640f, 90f);
+            worldInteractionPromptRoot.transform.localScale = Vector3.one * 0.002f;
+
+            GameObject label = new GameObject("Prompt text", typeof(RectTransform), typeof(CanvasRenderer), typeof(TextMeshProUGUI));
+            label.transform.SetParent(worldInteractionPromptRoot.transform, false);
+            RectTransform labelRect = label.GetComponent<RectTransform>();
+            Stretch(labelRect);
+            labelRect.localScale = new Vector3(-1f, 1f, 1f);
+            worldInteractionPromptText = label.GetComponent<TextMeshProUGUI>();
+            worldInteractionPromptText.font = koreanFont != null ? koreanFont : TMP_Settings.defaultFontAsset;
+            worldInteractionPromptText.fontSize = 32f;
+            worldInteractionPromptText.color = Ivory;
+            worldInteractionPromptText.alignment = TextAlignmentOptions.Center;
+            worldInteractionPromptText.textWrappingMode = TextWrappingModes.NoWrap;
+            worldInteractionPromptText.raycastTarget = false;
+        }
+
+        worldInteractionPromptTarget = target;
+        worldInteractionPromptText.text = message;
+        worldInteractionPromptRoot.SetActive(true);
+        UpdateWorldInteractionPromptPose();
+    }
+
+    private void UpdateWorldInteractionPromptPose()
+    {
+        if (worldInteractionPromptRoot == null || worldInteractionPromptTarget == null) return;
+        Camera viewCamera = Camera.main;
+        if (viewCamera == null) return;
+        Vector3 toCamera = viewCamera.transform.position - worldInteractionPromptTarget.position;
+        toCamera.y = 0f;
+        if (toCamera.sqrMagnitude < 0.001f) toCamera = -viewCamera.transform.forward;
+        toCamera.Normalize();
+        float cameraDistance = Vector3.Distance(viewCamera.transform.position, worldInteractionPromptTarget.position);
+        float forwardOffset = Mathf.Clamp(cameraDistance * 0.3f, 0.45f, 0.85f);
+        Vector3 position = worldInteractionPromptTarget.position + toCamera * forwardOffset;
+        position.y = viewCamera.transform.position.y - 0.1f;
+        worldInteractionPromptRoot.transform.position = position;
+        worldInteractionPromptRoot.transform.rotation = Quaternion.LookRotation(viewCamera.transform.position - position);
+    }
+
+    public void SetQTEKeyPrompt(string message)
+    {
+        if (qteKeyPromptRoot == null || qteKeyPromptText == null) return;
+        qteKeyPromptRoot.SetActive(!string.IsNullOrEmpty(message));
+        if (!string.IsNullOrEmpty(message)) qteKeyPromptText.text = message;
+    }
+
+    public void SetShieldVisible(bool visible)
+    {
+        if (!visible)
+        {
+            if (shieldVisualRoot != null) shieldVisualRoot.SetActive(false);
+            return;
+        }
+
+        Canvas canvas = GetComponentInChildren<Canvas>();
+        if (canvas == null) return;
+        if (shieldVisualRoot == null)
+        {
+            shieldVisualRoot = new GameObject("Lee shield visual", typeof(RectTransform));
+            shieldVisualRoot.transform.SetParent(canvas.transform, false);
+            RectTransform rootRect = shieldVisualRoot.GetComponent<RectTransform>();
+            rootRect.anchorMin = rootRect.anchorMax = new Vector2(.80f, 0f);
+            rootRect.pivot = new Vector2(.5f, 0f);
+            rootRect.anchoredPosition = new Vector2(0f, 24f);
+            rootRect.sizeDelta = new Vector2(118f, 142f);
+
+            GameObject outer = new GameObject("Shield glow", typeof(RectTransform), typeof(CanvasRenderer), typeof(ShieldShapeGraphic));
+            outer.transform.SetParent(shieldVisualRoot.transform, false);
+            RectTransform outerRect = outer.GetComponent<RectTransform>();
+            Stretch(outerRect);
+            ShieldShapeGraphic outerGraphic = outer.GetComponent<ShieldShapeGraphic>();
+            outerGraphic.color = new Color32(48, 178, 237, 155);
+            outerGraphic.raycastTarget = false;
+
+            GameObject inner = new GameObject("Shield center", typeof(RectTransform), typeof(CanvasRenderer), typeof(ShieldShapeGraphic));
+            inner.transform.SetParent(shieldVisualRoot.transform, false);
+            RectTransform innerRect = inner.GetComponent<RectTransform>();
+            Stretch(innerRect);
+            innerRect.offsetMin = new Vector2(9f, 9f);
+            innerRect.offsetMax = new Vector2(-9f, -9f);
+            ShieldShapeGraphic innerGraphic = inner.GetComponent<ShieldShapeGraphic>();
+            innerGraphic.color = new Color32(107, 227, 255, 105);
+            innerGraphic.raycastTarget = false;
+        }
+        shieldVisualRoot.SetActive(true);
+    }
 
     public void ShowRapidReplyPrompt(Action<bool> answered)
     {
@@ -414,5 +574,26 @@ public sealed class MissionHUD : MonoBehaviour
         RectTransform rt = g.GetComponent<RectTransform>(); rt.anchorMin = anchorMin; rt.anchorMax = anchorMax; rt.pivot = new Vector2(anchorMin.x, anchorMin.y); rt.anchoredPosition = position; rt.sizeDelta = rectSize;
         TextMeshProUGUI text = g.GetComponent<TextMeshProUGUI>(); text.font = koreanFont != null ? koreanFont : TMP_Settings.defaultFontAsset; text.text = content; text.fontSize = size; text.color = color; text.alignment = align; text.raycastTarget = false; text.textWrappingMode = TextWrappingModes.Normal;
         return text;
+    }
+}
+
+public sealed class ShieldShapeGraphic : Graphic
+{
+    private static readonly Vector2[] Shape =
+    {
+        new Vector2(.12f, .88f), new Vector2(.28f, 1f), new Vector2(.72f, 1f), new Vector2(.88f, .88f),
+        new Vector2(.84f, .42f), new Vector2(.5f, .04f), new Vector2(.16f, .42f)
+    };
+
+    protected override void OnPopulateMesh(VertexHelper vertexHelper)
+    {
+        vertexHelper.Clear();
+        Rect rect = GetPixelAdjustedRect();
+        for (int i = 0; i < Shape.Length; i++)
+        {
+            Vector2 point = Shape[i];
+            vertexHelper.AddVert(new Vector3(rect.x + point.x * rect.width, rect.y + point.y * rect.height), color, Vector2.zero);
+        }
+        for (int i = 1; i < Shape.Length - 1; i++) vertexHelper.AddTriangle(0, i, i + 1);
     }
 }
