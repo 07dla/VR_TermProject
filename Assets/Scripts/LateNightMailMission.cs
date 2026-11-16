@@ -31,6 +31,13 @@ public sealed class LateNightMailMission : MonoBehaviour
 
     private void Start()
     {
+        if (GameProgress.LeeComplete)
+        {
+            complete = true;
+            MissionHUD.Instance?.ShowAlreadyCompleted("이양민 교수님의 메일 대응 미션", GameProgress.LeeScore);
+            return;
+        }
+
         playerCamera = Camera.main;
         GameObject professor = GameObject.Find("이양민 교수님 · 심야 연구 캐릭터");
         professorPoint = professor != null ? professor.transform : null;

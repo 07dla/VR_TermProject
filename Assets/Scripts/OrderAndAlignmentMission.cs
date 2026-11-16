@@ -15,6 +15,13 @@ public sealed class OrderAndAlignmentMission : MonoBehaviour
 
     private void Start()
     {
+        if (GameProgress.SeoComplete)
+        {
+            complete = true;
+            MissionHUD.Instance?.ShowAlreadyCompleted("서정일 교수님의 정리정돈 미션", GameProgress.SeoScore);
+            return;
+        }
+
         playerCamera = Camera.main;
         markers = FindObjectsByType<PlacementMarker>(FindObjectsSortMode.None);
         items = FindObjectsByType<ArrangementItem>(FindObjectsSortMode.None);

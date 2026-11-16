@@ -18,6 +18,13 @@ public sealed class LostUSBMission : MonoBehaviour
     private Transform professorPoint;
     private void Start()
     {
+        if (GameProgress.OckComplete)
+        {
+            complete = true;
+            MissionHUD.Instance?.ShowAlreadyCompleted("옥수열 교수님의 USB 수색 미션", GameProgress.OckScore);
+            return;
+        }
+
         playerCamera = Camera.main; remaining = duration;
         GameObject professor=GameObject.Find("옥수열 교수님 · 데이터 보관실 캐릭터"); professorPoint=professor!=null?professor.transform:null;
         spots = FindObjectsByType<SearchSpot>(FindObjectsSortMode.None);

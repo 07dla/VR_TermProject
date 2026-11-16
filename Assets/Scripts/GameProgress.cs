@@ -4,6 +4,14 @@ public static class GameProgress
 {
     private const string Prefix = "VR_TermProject_";
 
+    // Progress is shared between scenes during one run, but old PlayerPrefs values
+    // must not unlock the department office when a new game/editor session starts.
+    [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
+    private static void BeginFreshRun()
+    {
+        ResetRun();
+    }
+
     public static bool SeoComplete => PlayerPrefs.GetInt(Prefix + "SeoDone", 0) == 1;
     public static bool LeeComplete => PlayerPrefs.GetInt(Prefix + "LeeDone", 0) == 1;
     public static bool OckComplete => PlayerPrefs.GetInt(Prefix + "OckDone", 0) == 1;

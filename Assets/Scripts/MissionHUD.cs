@@ -235,6 +235,60 @@ public sealed class MissionHUD : MonoBehaviour
             new Vector2(.5f, .5f), new Vector2(.5f, .5f), new Vector2(0, -35), new Vector2(900, 80));
     }
 
+    public void ShowAlreadyCompleted(string missionTitle, int score)
+    {
+        Canvas sourceCanvas = GetComponentInChildren<Canvas>();
+        if (sourceCanvas == null) return;
+
+        HideTimerDisplay();
+        SetObjective(string.Empty);
+        SetInteractionPrompt(string.Empty);
+        SetWorldInteractionPrompt(null, string.Empty);
+        SetQTEKeyPrompt(string.Empty);
+        SetShieldVisible(false);
+        SetAffinity(score);
+
+        if (modalRoot != null) Destroy(modalRoot);
+        modalOpen = true;
+        pendingAccept = null;
+        Cursor.lockState = CursorLockMode.None;
+        Cursor.visible = true;
+        Time.timeScale = 0f;
+
+        modalRoot = new GameObject("Mission already completed · " + missionTitle, typeof(RectTransform));
+        modalRoot.transform.SetParent(sourceCanvas.transform, false);
+        Stretch(modalRoot.GetComponent<RectTransform>());
+        GameObject shade = new GameObject("Completion scrim", typeof(RectTransform), typeof(CanvasRenderer), typeof(Image));
+        shade.transform.SetParent(modalRoot.transform, false);
+        Stretch(shade.GetComponent<RectTransform>());
+        shade.GetComponent<Image>().color = new Color32(6, 12, 21, 232);
+
+        Panel(modalRoot.transform, "Completion card", new Vector2(.5f, .5f), new Vector2(.5f, .5f),
+            Vector2.zero, new Vector2(880, 540), new Color32(22, 35, 51, 250));
+        Label(modalRoot.transform, "Completion eyebrow", "MISSION ALREADY COMPLETED", 20, Gold, TextAlignmentOptions.Center,
+            new Vector2(.5f, .5f), new Vector2(.5f, .5f), new Vector2(0, 183), new Vector2(780, 42));
+        Label(modalRoot.transform, "Completion title", missionTitle, 38, Ivory, TextAlignmentOptions.Center,
+            new Vector2(.5f, .5f), new Vector2(.5f, .5f), new Vector2(0, 112), new Vector2(780, 70));
+        Label(modalRoot.transform, "Completion message", "이미 완료한 미션입니다. 이번 실행에서는 다시 도전할 수 없습니다.", 23,
+            new Color32(203, 215, 226, 255), TextAlignmentOptions.Center,
+            new Vector2(.5f, .5f), new Vector2(.5f, .5f), new Vector2(0, 42), new Vector2(760, 72));
+        Label(modalRoot.transform, "Completion score", "최종 점수   " + score + " / 100", 42, Gold, TextAlignmentOptions.Center,
+            new Vector2(.5f, .5f), new Vector2(.5f, .5f), new Vector2(0, -52), new Vector2(760, 76));
+        Label(modalRoot.transform, "Completion direction", "복도로 돌아가 다른 연구실을 선택하세요.", 22, Ivory, TextAlignmentOptions.Center,
+            new Vector2(.5f, .5f), new Vector2(.5f, .5f), new Vector2(0, -126), new Vector2(760, 48));
+
+        GameObject buttonObject = Panel(modalRoot.transform, "Completion acknowledge button", new Vector2(.5f, .5f), new Vector2(.5f, .5f),
+            new Vector2(0, -214), new Vector2(300, 62), new Color32(43, 126, 139, 255));
+        acceptRect = buttonObject.GetComponent<RectTransform>();
+        Image buttonImage = buttonObject.GetComponent<Image>();
+        buttonImage.raycastTarget = true;
+        Button button = buttonObject.AddComponent<Button>();
+        button.targetGraphic = buttonImage;
+        Label(buttonObject.transform, "Completion acknowledge label", "확인  [ Enter ]", 20, Color.white, TextAlignmentOptions.Center,
+            new Vector2(.5f, .5f), new Vector2(.5f, .5f), Vector2.zero, new Vector2(290, 54));
+        button.onClick.AddListener(() => AcceptQuest(null));
+    }
+
     private void BuildCanvas()
     {
         GameObject canvasObject = new GameObject("HUD · Campus field notes");
