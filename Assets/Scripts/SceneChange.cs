@@ -122,17 +122,26 @@ public class SceneChange : MonoBehaviour
 
     private void UnlockDepartmentOffice()
     {
+        if (doorAlreadyOpen) return;
         doorAlreadyOpen = true;
-        // Keep the door leaf visible, parked open beside the entrance so the office
-        // reads as an open door rather than an empty hole in the wall.
-        transform.position += new Vector3(2.05f, 0f, 0f);
-        transform.rotation *= Quaternion.Euler(0f, 90f, 0f);
+
+        // Keep the actual door leaf centered in the golden frame. Only its solid
+        // collider is disabled below; the trigger stays here for the E prompt.
+        MeshRenderer sourceRenderer = GetComponent<MeshRenderer>();
+        if (sourceRenderer != null) sourceRenderer.enabled = true;
+
         foreach (Collider candidate in GetComponents<Collider>())
             if (!candidate.isTrigger) candidate.enabled = false;
+
+        // This is a solid decorative panel behind the closed door. Hide it when
+        // the route opens so it does not visually fill the doorway.
+        GameObject surround = GameObject.Find("End portal surround");
+        Renderer surroundRenderer = surround != null ? surround.GetComponent<Renderer>() : null;
+        if (surroundRenderer != null) surroundRenderer.enabled = false;
+
         CreatePortalFrame();
 
-        // The doorway is now visibly clear; warm light and a short banner point
-        // the player toward the final transcript scene when they return to the hub.
+        // Warm light and a short banner draw attention to the framed office door.
         GameObject beacon = new GameObject("Department office · golden guidance light");
         beacon.transform.position = new Vector3(0f, 2.45f, 13.55f);
         beacon.transform.rotation = Quaternion.LookRotation(Vector3.back, Vector3.up);
@@ -174,10 +183,10 @@ public class SceneChange : MonoBehaviour
         glow.color = new Color32(255, 198, 83, 255);
         glow.EnableKeyword("_EMISSION");
         glow.SetColor("_EmissionColor", new Color(1f, 0.43f, 0.08f) * 2.6f);
-        AddFrameBeam(frame.transform, "Left", new Vector3(-1.24f, 1.5f, 14.48f), new Vector3(0.075f, 3.02f, 0.10f), glow);
-        AddFrameBeam(frame.transform, "Right", new Vector3(1.24f, 1.5f, 14.48f), new Vector3(0.075f, 3.02f, 0.10f), glow);
-        AddFrameBeam(frame.transform, "Header", new Vector3(0f, 3.01f, 14.48f), new Vector3(2.55f, 0.075f, 0.10f), glow);
-        AddFrameBeam(frame.transform, "Threshold", new Vector3(0f, 0.025f, 14.48f), new Vector3(2.48f, 0.045f, 0.22f), glow);
+        AddFrameBeam(frame.transform, "Left", new Vector3(-1.24f, 1.5f, 14.78f), new Vector3(0.075f, 3.02f, 0.10f), glow);
+        AddFrameBeam(frame.transform, "Right", new Vector3(1.24f, 1.5f, 14.78f), new Vector3(0.075f, 3.02f, 0.10f), glow);
+        AddFrameBeam(frame.transform, "Header", new Vector3(0f, 3.01f, 14.78f), new Vector3(2.55f, 0.075f, 0.10f), glow);
+        AddFrameBeam(frame.transform, "Threshold", new Vector3(0f, 0.025f, 14.78f), new Vector3(2.48f, 0.045f, 0.22f), glow);
         frame.AddComponent<PortalFramePulse>().Initialize(frame.GetComponentsInChildren<Renderer>());
     }
 

@@ -18,6 +18,23 @@ public static class CampusWorldBuilder
     private static readonly Dictionary<string, Material> Mats = new Dictionary<string, Material>();
     private static TMP_FontAsset KoreanFont;
 
+    [InitializeOnLoadMethod]
+    private static void AlignOpenEndingOfficeDeskPropsOnce()
+    {
+        EditorApplication.delayCall += () =>
+        {
+            const string sessionKey = "CampusWorldBuilder.EndingOfficeDeskPropsAligned";
+            if (SessionState.GetBool(sessionKey, false)) return;
+
+            Scene scene = EditorSceneManager.GetActiveScene();
+            if (scene.name != "04_Ending_Office" || scene.isDirty) return;
+
+            SessionState.SetBool(sessionKey, true);
+            scene = EditorSceneManager.OpenScene(scene.path, OpenSceneMode.Single);
+            AlignEndingOfficeDeskProps();
+        };
+    }
+
     [MenuItem("VR Term Project/Build Polished Environments")]
     public static void BuildAll()
     {
@@ -57,6 +74,81 @@ public static class CampusWorldBuilder
         EnsureOfficeMaterials(); EnsureOfficeKoreanFont(); BuildEndingOffice(); AssetDatabase.SaveAssets();
         EditorSceneManager.OpenScene("Assets/Scene/04_Ending_Office.unity", OpenSceneMode.Single);
         Debug.Log("Rebuilt only the department office ending scene.");
+    }
+
+    [MenuItem("VR Term Project/Align Ending Office Desk Props")]
+    public static void AlignEndingOfficeDeskProps()
+    {
+        Scene scene = EditorSceneManager.GetActiveScene();
+        if (scene.name != "04_Ending_Office")
+        {
+            Debug.LogWarning("Open the ending office scene before aligning its desk props.");
+            return;
+        }
+
+        int aligned = 0;
+        foreach (GameObject root in scene.GetRootGameObjects())
+        {
+            foreach (Transform candidate in root.GetComponentsInChildren<Transform>(true))
+            {
+                if (!candidate.name.EndsWith(" desk")) continue;
+                string station = candidate.name.Substring(0, candidate.name.Length - " desk".Length);
+                if (!TryGetRendererBounds(candidate.gameObject, out Bounds deskBounds)) continue;
+                float desktopY = deskBounds.max.y;
+
+                AlignPropToDesktop(FindSceneObject(scene, station + " computer"), desktopY, candidate.rotation, ref aligned);
+                AlignPropToDesktop(FindSceneObject(scene, station + " phone"), desktopY, candidate.rotation, ref aligned);
+                AlignPropToDesktop(FindSceneObject(scene, station + " printer"), desktopY, candidate.rotation, ref aligned);
+            }
+        }
+
+        if (aligned == 0)
+        {
+            Debug.LogWarning("No ending-office workstation props were found to align.");
+            return;
+        }
+
+        EditorSceneManager.MarkSceneDirty(scene);
+        EditorSceneManager.SaveScene(scene);
+        Debug.Log($"Aligned {aligned} office desk props flush to the actual desktop surfaces.");
+    }
+
+    private static GameObject FindSceneObject(Scene scene, string objectName)
+    {
+        foreach (GameObject root in scene.GetRootGameObjects())
+            foreach (Transform child in root.GetComponentsInChildren<Transform>(true))
+                if (child.name == objectName) return child.gameObject;
+        return null;
+    }
+
+    private static void AlignPropToDesktop(GameObject prop, float desktopY, Quaternion facing, ref int aligned)
+    {
+        if (prop == null) return;
+        float previousY = prop.transform.position.y;
+        prop.transform.rotation = facing;
+        PlaceAssetOnDesktop(prop, desktopY);
+        aligned++;
+        Debug.Log($"Placed {prop.name}: y {previousY:F3} → {prop.transform.position.y:F3}, tabletop y {desktopY:F3}.");
+    }
+
+    private static void PlaceAssetOnDesktop(GameObject prop, float desktopY)
+    {
+        if (prop == null || !TryGetRendererBounds(prop, out Bounds propBounds)) return;
+        prop.transform.position += Vector3.up * (desktopY + 0.015f - propBounds.min.y);
+    }
+
+    private static bool TryGetRendererBounds(GameObject root, out Bounds bounds)
+    {
+        Renderer[] renderers = root.GetComponentsInChildren<Renderer>(true);
+        if (renderers.Length == 0)
+        {
+            bounds = default;
+            return false;
+        }
+
+        bounds = renderers[0].bounds;
+        for (int i = 1; i < renderers.Length; i++) bounds.Encapsulate(renderers[i].bounds);
+        return true;
     }
 
     private static void EnsureOfficeKoreanFont()
@@ -343,7 +435,7 @@ public static class CampusWorldBuilder
             BoxCollider[] colliders = endDoor.GetComponents<BoxCollider>();
             foreach (BoxCollider c in colliders)
             {
-                if (c.isTrigger) { c.center = Vector3.zero; c.size = new Vector3(1.8f, 2.6f, 2.0f); }
+                if (c.isTrigger) { c.center = Vector3.zero; c.size = new Vector3(0.95f, 0.85f, 10.0f); }
                 else { c.center = Vector3.zero; c.size = Vector3.one; }
             }
             SceneChange change = endDoor.GetComponent<SceneChange>();
@@ -503,6 +595,7 @@ public static class CampusWorldBuilder
         SetOfficeMaterial(root,"Polished floor","OfficeFloor"); SetOfficeMaterial(root,"Area rug","OfficeNavy");
         Transform runner=FindOfficePart(root,"Area rug"); if(runner!=null) runner.localScale=new Vector3(3.0f,.025f,11.4f);
         SetOfficeMaterial(root,"Left wall","OfficeWall"); SetOfficeMaterial(root,"Right wall","OfficeWall");
+        SetOfficeMaterial(root,"Front wall left","OfficeWall"); SetOfficeMaterial(root,"Front wall right","OfficeWall"); SetOfficeMaterial(root,"Front wall above door","OfficeWall");
         SetOfficeMaterial(root,"Back wall","OfficeFeature"); SetOfficeMaterial(root,"Ceiling","OfficePaper");
         foreach (Transform t in root.GetComponentsInChildren<Transform>(true)) if (t.name=="Ceiling light diffuser") t.gameObject.SetActive(false);
 
@@ -541,12 +634,19 @@ public static class CampusWorldBuilder
 
     private static void OfficeWorkstation(GameObject root,Vector3 c,bool left,string label)
     {
-        float side=left?1f:-1f; float yaw=left?-90f:90f;
-        OfficeAsset(root,"desk_2_alternative_modern",c,yaw,.72f,label+" desk");
-        OfficeAsset(root,"computer_new",c+new Vector3(side*.18f,1.0f,-.28f),yaw,.58f,label+" computer");
-        OfficeAsset(root,"phone",c+new Vector3(side*.20f,1.0f,.58f),yaw,.58f,label+" phone");
-        if(label=="졸업·장학") OfficeAsset(root,"printer",c+new Vector3(side*.30f,1.0f,-.82f),yaw,.48f,label+" printer");
-        OfficeAsset(root,"standard_office_chair_1",c+new Vector3(side*1.20f,0,0),yaw,.72f,label+" staff chair");
+        float side=left?1f:-1f; float yaw=left?-90f:90f; float facingYaw=yaw+180f;
+        GameObject desk=OfficeAsset(root,"desk_2_alternative_modern",c,facingYaw,.72f,label+" desk");
+        float desktopY=TryGetRendererBounds(desk,out Bounds deskBounds)?deskBounds.max.y:.84f;
+        GameObject computer=OfficeAsset(root,"computer_new",c+new Vector3(side*.18f,0f,-.28f),facingYaw,.58f,label+" computer");
+        PlaceAssetOnDesktop(computer,desktopY);
+        GameObject phone=OfficeAsset(root,"phone",c+new Vector3(side*.20f,0f,.58f),facingYaw,.58f,label+" phone");
+        PlaceAssetOnDesktop(phone,desktopY);
+        if(label=="졸업·장학")
+        {
+            GameObject printer=OfficeAsset(root,"printer",c+new Vector3(side*.30f,0f,-.65f),facingYaw,.48f,label+" printer");
+            PlaceAssetOnDesktop(printer,desktopY);
+        }
+        OfficeAsset(root,"standard_office_chair_1",c+new Vector3(side*1.20f,0,0),facingYaw,.72f,label+" staff chair");
         Text(root,label+" · service label",label,c+new Vector3(0,1.24f,1.08f),yaw,.085f,"OfficeNavy",TextAlignmentOptions.Center);
         AddPointLight(root,label+" · desk task light",c+new Vector3(-side*.35f,1.5f,.72f),new Color(1f,.78f,.50f),.48f,2.2f);
     }
@@ -636,11 +736,28 @@ public static class CampusWorldBuilder
         AddPointLight(shell, "Key · warm practical", new Vector3(0, 3.8f, 1f), new Color(1f, 0.85f, 0.67f), 2.8f, 9f, true);
         AddPointLight(shell, "Fill · soft daylight", new Vector3(4.5f, 3.2f, -2f), new Color(0.68f, 0.82f, 1f), 1.1f, 8f);
         Text(shell, "Room title", title, new Vector3(0, 3.35f, 7.37f), 0, 0.24f, "Midnight", TextAlignmentOptions.Center);
+        AddFrontWallWithDoorOpening(shell);
         AddDoorFrame(shell, new Vector3(0, 1.4f, -6.55f));
         GameObject exit = new GameObject("Exit to corridor · E"); exit.transform.SetParent(shell.transform, true); exit.transform.position = new Vector3(0, 1.3f, -5.85f);
         BoxCollider trigger = exit.AddComponent<BoxCollider>(); trigger.isTrigger = true; trigger.size = new Vector3(2.4f, 2.6f, 1.6f);
         SceneChange change = exit.AddComponent<SceneChange>(); change.targetSceneName = "00_Hub_Corridor"; change.promptMessage = "[E] 복도로 돌아가기";
         GameObject hud = new GameObject("HUD · Mission interface"); hud.transform.SetParent(root.transform, false); hud.AddComponent<MissionHUD>().koreanFont = KoreanFont;
+    }
+
+    private static void AddFrontWallWithDoorOpening(GameObject shell)
+    {
+        // Close the entrance side of each lab while leaving a properly sized
+        // doorway for the existing door and exit trigger.
+        const float wallZ = -6.6f;
+        const float sideWidth = 4.35f;
+        const float sideOffset = 3.625f;
+
+        GameObject left = Box(shell, "Front wall left", new Vector3(-sideOffset, 2.25f, wallZ), new Vector3(sideWidth, 4.5f, 0.25f), "WarmWhite");
+        left.AddComponent<BoxCollider>();
+        GameObject right = Box(shell, "Front wall right", new Vector3(sideOffset, 2.25f, wallZ), new Vector3(sideWidth, 4.5f, 0.25f), "WarmWhite");
+        right.AddComponent<BoxCollider>();
+        GameObject lintel = Box(shell, "Front wall above door", new Vector3(0f, 3.725f, wallZ), new Vector3(2.9f, 1.55f, 0.25f), "WarmWhite");
+        lintel.AddComponent<BoxCollider>();
     }
 
     private static GameObject Group(GameObject parent, string name)
