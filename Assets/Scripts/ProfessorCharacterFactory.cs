@@ -36,6 +36,8 @@ public static class ProfessorCharacterFactory
 
     public static void ApplyToStage(string sceneName)
     {
+        return;
+
         FacultyStyle style = sceneName == "01_Stage_Seo" ? Seo : sceneName == "02_Stage_Lee" ? Lee : sceneName == "03_Stage_Ock" ? Ock : null;
         if (style == null) return;
 

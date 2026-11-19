@@ -938,6 +938,8 @@ public static class CampusWorldBuilder
 
     private static void AddProfessor(GameObject root, Vector3 position, string displayName)
     {
+        return;
+
         string professorId = displayName == "서정일 교수님" ? "Seo" : displayName == "이양민 교수님" ? "Lee" : "Ock";
         string characterName = displayName == "서정일 교수님"
             ? "서정일 교수님 · 정밀 연구 캐릭터"

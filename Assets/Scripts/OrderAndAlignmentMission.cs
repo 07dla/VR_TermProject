@@ -4,6 +4,8 @@ using UnityEngine.InputSystem;
 public sealed class OrderAndAlignmentMission : MonoBehaviour
 {
     [SerializeField] private float duration = 60f;
+    [SerializeField] private Animator professorAnimator; // [추가] 서정일 교수님 Animator 연결 칸
+
     private Camera playerCamera;
     private ArrangementItem held;
     private PlacementMarker[] markers;
@@ -91,6 +93,9 @@ public sealed class OrderAndAlignmentMission : MonoBehaviour
         score = Mathf.Max(0, score - 15);
         MissionHUD.Instance?.SetAffinity(score);
         MissionHUD.Instance?.Feedback("앗, 바닥에 떨어뜨렸네… 호감도 -15", false);
+
+        if (professorAnimator != null) professorAnimator.SetTrigger("OnFail"); // [추가] 바닥에 떨어뜨릴 때 화냄
+
         RefreshObjective();
     }
 
@@ -115,6 +120,9 @@ public sealed class OrderAndAlignmentMission : MonoBehaviour
             item.SetQuestGlow(false);
             MissionHUD.Instance?.SetAffinity(score);
             MissionHUD.Instance?.Feedback("음, 자네 제법 기본기가 되어있군!", true);
+
+            if (professorAnimator != null) professorAnimator.SetTrigger("OnSuccess"); // [추가] 올바른 위치에 놓았을 때 박수
+
             if (AllPlaced()) Finish(true);
             else RefreshObjective();
         }
@@ -125,6 +133,8 @@ public sealed class OrderAndAlignmentMission : MonoBehaviour
             score = Mathf.Max(0, score - (correctZone ? 12 : 8));
             MissionHUD.Instance?.SetAffinity(score);
             MissionHUD.Instance?.Feedback("흠흠… 이 물체에 맞는 주황색 위치에 놓게.", false);
+
+            if (professorAnimator != null) professorAnimator.SetTrigger("OnFail"); // [추가] 잘못된 위치에 놓았을 때 화냄
         }
     }
 
@@ -158,7 +168,11 @@ public sealed class OrderAndAlignmentMission : MonoBehaviour
     {
         complete = true;
         GameProgress.Complete("Seo", score);
-        if (!success) MissionHUD.Instance?.ShowTimeOver();
+        if (!success)
+        {
+            if (professorAnimator != null) professorAnimator.SetTrigger("OnFail"); // [추가] 시간 초과 실패 시 화냄
+            MissionHUD.Instance?.ShowTimeOver();
+        }
         MissionHUD.Instance?.SetObjective(success ? "미션 완료 · 복도로 나가 다음 연구실을 선택하세요." : "시간 종료 · 배치 점수를 기록했습니다. 복도로 돌아가세요.");
         if (success) MissionHUD.Instance?.ShowMissionClear(score);
         else MissionHUD.Instance?.Feedback("시간 종료", false);

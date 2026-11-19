@@ -5,6 +5,7 @@ using System.Collections.Generic;
 public sealed class LostUSBMission : MonoBehaviour
 {
     [SerializeField] private float duration = 60f;
+    [SerializeField] private Animator professorAnimator;
     private Camera playerCamera;
     private float remaining;
     private int score = 100;
@@ -90,6 +91,7 @@ public sealed class LostUSBMission : MonoBehaviour
             MissionHUD.Instance?.SetInteractionPrompt(nearProfessor ? "[ E ] 황금 USB를 옥수열 교수님께 전달" : "황금 USB를 교수님께 가져가세요.");
             if (nearProfessor && Keyboard.current?.eKey.wasPressedThisFrame == true)
             {
+                if (professorAnimator != null) professorAnimator.SetTrigger("OnSuccess");
                 MissionHUD.Instance?.SetAffinity(Mathf.Max(85, score));
                 MissionHUD.Instance?.Feedback("찾았군! 자네는 우리 과의 구원자야!", true);
                 Finish(true);
