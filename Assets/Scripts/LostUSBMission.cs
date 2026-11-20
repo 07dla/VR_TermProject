@@ -1,6 +1,6 @@
+using System.Collections.Generic;
 using UnityEngine;
 using UnityEngine.InputSystem;
-using System.Collections.Generic;
 
 public sealed class LostUSBMission : MonoBehaviour
 {
@@ -13,10 +13,10 @@ public sealed class LostUSBMission : MonoBehaviour
     private int revealedCount;
     private SearchSpot[] spots;
     private bool complete;
-    private bool introduced;
     private bool active;
     private bool carryingAuthentic;
     private Transform professorPoint;
+
     private void Start()
     {
         if (GameProgress.OckComplete)
@@ -26,12 +26,14 @@ public sealed class LostUSBMission : MonoBehaviour
             return;
         }
 
-        playerCamera = Camera.main; remaining = duration;
-        GameObject professor=GameObject.Find("옥수열 교수님 · 데이터 보관실 캐릭터"); professorPoint=professor!=null?professor.transform:null;
+        playerCamera = Camera.main;
+        remaining = duration;
+        GameObject professor = GameObject.Find("옥수열 교수님 · 데이터 보관실 캐릭터");
+        professorPoint = professor != null ? professor.transform : null;
         spots = FindObjectsByType<SearchSpot>(FindObjectsSortMode.None);
-        ShuffleUsbLocations();
+        //ShuffleUsbLocations();
         MissionHUD.Instance?.SetTitle("03  /  국제 학회 발표 · USB 수색");
-        MissionHUD.Instance?.SetObjective("슬픔에 빠진 교수님에게 다가가 E를 눌러 말을 거세요.");
+        MissionHUD.Instance?.SetObjective("의뢰 내용을 확인하고 연구실에서 황금 USB를 찾으세요!");
         MissionHUD.Instance?.SetTimer(remaining, duration);
         MissionHUD.Instance?.SetAffinity(0);
         OpenBriefing();
@@ -72,19 +74,15 @@ public sealed class LostUSBMission : MonoBehaviour
             populatedSpots[i].contents = new[] { item };
         }
     }
+
     private void Update()
     {
-        if (complete) return;
-        if (!introduced)
-        {
-            bool near=playerCamera!=null && professorPoint!=null && Vector3.Distance(playerCamera.transform.position,professorPoint.position)<3.2f;
-            MissionHUD.Instance?.SetInteractionPrompt(near?"[ E ] 옥수열 교수님께 말을 건다":"");
-            if(near && Keyboard.current?.eKey.wasPressedThisFrame==true) OpenBriefing();
-            return;
-        }
-        if (!active) return;
-        remaining -= Time.deltaTime; MissionHUD.Instance?.SetTimer(remaining, duration);
+        if (complete || !active) return;
+
+        remaining -= Time.deltaTime;
+        MissionHUD.Instance?.SetTimer(remaining, duration);
         if (remaining <= 0) { Finish(false); return; }
+
         if (carryingAuthentic)
         {
             bool nearProfessor = professorPoint != null && Vector3.Distance(playerCamera.transform.position, professorPoint.position) < 3.2f;
@@ -98,6 +96,7 @@ public sealed class LostUSBMission : MonoBehaviour
             }
             return;
         }
+
         if (playerCamera == null) return;
         Ray ray = playerCamera.ViewportPointToRay(new Vector3(0.5f, 0.5f));
         if (!Physics.Raycast(ray, out RaycastHit hit, 7f))
@@ -105,16 +104,19 @@ public sealed class LostUSBMission : MonoBehaviour
             MissionHUD.Instance?.SetInteractionPrompt("수색 지점을 조준하고 [ Q ]를 누르세요.");
             return;
         }
+
         SearchSpot spot = hit.collider.GetComponentInParent<SearchSpot>();
         SearchableUSB usb = hit.collider.GetComponentInParent<SearchableUSB>();
         bool canSearch = spot != null || usb != null;
         MissionHUD.Instance?.SetInteractionPrompt(canSearch ? "[ Q ] " + (spot != null ? spot.locationName + " 열어 조사" : "USB 확인") : "수색 지점을 조준하고 [ Q ]를 누르세요.");
         if (!canSearch || Keyboard.current?.qKey.wasPressedThisFrame != true) return;
+
         if (spot != null)
         {
             SearchLocation(spot);
             return;
         }
+
         if (usb.isAuthentic)
         {
             carryingAuthentic = true;
@@ -135,12 +137,17 @@ public sealed class LostUSBMission : MonoBehaviour
 
     private void OpenBriefing()
     {
-        introduced=true;
         MissionHUD.Instance?.ShowQuestBriefing("옥수열 교수님의 긴급 의뢰", "자네! 내가 1시간 뒤 국제 학회 발표인데.. USB가 보이지 않는다네.. 혹시 찾아주겠나?", "연구실을 수색해 동아대 로고가 새겨진 황금 USB를 찾아 전달하세요.",
             "• 서랍·책장·논문 더미·보관 상자를 조준하고 Q로 열기\n• USB 후보가 나타나면 조준하고 Q로 확인\n• 가짜 USB는 시간과 호감도를 깎습니다\n• 제한 시간 60초 · 의자 밑은 빈 함정일 수 있습니다", "난이도  ★★★☆☆", "♡ 0 / 100", BeginQuest);
     }
 
-    private void BeginQuest() { active=true; remaining=duration; MissionHUD.Instance?.SetObjective("수색 지점을 조준하고 Q를 누르세요. 진짜 USB 위치는 매번 달라집니다."); MissionHUD.Instance?.Feedback("의뢰 수락 · 남은 시간 60초",true); }
+    private void BeginQuest()
+    {
+        active = true;
+        remaining = duration;
+        MissionHUD.Instance?.SetObjective("수색 지점을 조준하고 Q를 눌러 황금 USB를 찾으세요.");
+        MissionHUD.Instance?.Feedback("의뢰 수락 · 남은 시간 60초", true);
+    }
 
     private void SearchLocation(SearchSpot spot)
     {
@@ -162,7 +169,8 @@ public sealed class LostUSBMission : MonoBehaviour
         }
         else
         {
-            score=Mathf.Min(100,score+3); MissionHUD.Instance?.SetAffinity(score);
+            score = Mathf.Min(100, score + 3);
+            MissionHUD.Instance?.SetAffinity(score);
             MissionHUD.Instance?.Feedback(spot.locationName + " 조사 완료 · USB 후보 " + found + "개 발견", true);
         }
         RefreshObjective("발견한 USB 후보를 하나씩 확인하세요.");
@@ -172,6 +180,7 @@ public sealed class LostUSBMission : MonoBehaviour
     {
         MissionHUD.Instance?.SetObjective("수색 지점 " + searchedCount + "/" + spots.Length + "  ·  후보 " + revealedCount + "개  ·  " + hint);
     }
+
     private void Finish(bool success)
     {
         complete = true;

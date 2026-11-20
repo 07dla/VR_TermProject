@@ -9,7 +9,11 @@ public sealed class SearchableUSB : MonoBehaviour
     private bool revealAnimation;
     private float revealTime;
 
-    private void Awake() { if (!revealAnimation) revealedScale = transform.localScale; }
+    private void Awake()
+    {
+        if (!revealAnimation) revealedScale = transform.localScale;
+        gameObject.SetActive(false);
+    }
 
     public void Reveal()
     {
