@@ -4,6 +4,7 @@ using UnityEngine.InputSystem;
 public sealed class LateNightMailMission : MonoBehaviour
 {
     [SerializeField] private float duration = 60f;
+    [SerializeField] private Animator professorAnimator;
     private Camera playerCamera;
     private float battery = 60f;
     private float remaining;
@@ -23,7 +24,6 @@ public sealed class LateNightMailMission : MonoBehaviour
     private bool complete;
     private GameObject carriedCan;
     private bool active;
-    private bool introduced;
 
     private readonly Key[] qteKeys = { Key.Digit1, Key.Digit2, Key.Digit3, Key.Digit4, Key.Space };
     private Transform professorPoint;
@@ -41,6 +41,9 @@ public sealed class LateNightMailMission : MonoBehaviour
         playerCamera = Camera.main;
         GameObject professor = GameObject.Find("이양민 교수님 · 심야 연구 캐릭터");
         professorPoint = professor != null ? professor.transform : null;
+        if (professorAnimator == null && professor != null)
+            professorAnimator = professor.GetComponentInChildren<Animator>();
+
         GameObject fridge = GameObject.Find("Research refrigerator");
         fridgePoint = fridge != null ? fridge.transform : null;
         remaining = duration;
@@ -49,7 +52,8 @@ public sealed class LateNightMailMission : MonoBehaviour
         MissionHUD.Instance?.SetObjective("냉장고 음료를 교수님께 배달하고 메일 응대 미션을 완료하세요.");
         RefreshHUD();
         MissionHUD.Instance?.SetTimer(remaining, duration);
-        affinity=0; MissionHUD.Instance?.SetAffinity(0);
+        affinity = 0;
+        MissionHUD.Instance?.SetAffinity(0);
         OpenBriefing();
     }
 
@@ -81,19 +85,13 @@ public sealed class LateNightMailMission : MonoBehaviour
     private void Update()
     {
         if (complete) return;
-        if (!introduced)
-        {
-            bool near = playerCamera != null && professorPoint != null && Vector3.Distance(playerCamera.transform.position, professorPoint.position) < 4.5f;
-            MissionHUD.Instance?.SetInteractionPrompt(near ? "[ E ] 이양민 교수님께 말을 건다" : string.Empty);
-            if (near && Keyboard.current?.eKey.wasPressedThisFrame == true) OpenBriefing();
-            return;
-        }
         if (!active)
         {
             MissionHUD.Instance?.SetShieldVisible(false);
             MissionHUD.Instance?.SetWorldInteractionPrompt(null, string.Empty);
             return;
         }
+
         bool shieldHeld = Keyboard.current != null && (Keyboard.current.leftShiftKey.isPressed || Keyboard.current.rightShiftKey.isPressed);
         MissionHUD.Instance?.SetShieldVisible(shieldHeld);
         remaining -= Time.deltaTime;
@@ -135,12 +133,20 @@ public sealed class LateNightMailMission : MonoBehaviour
 
     private void OpenBriefing()
     {
-        introduced = true;
         MissionHUD.Instance?.ShowQuestBriefing("이양민 교수님의 심야 연구실", "자네, 내 메일 확인했나? 몬스터는?", "밤샘 코딩 중인 교수님의 에너지와 받은 편지함을 지켜내세요.",
             "• 제한 시간 60초 안에 미션을 완료하세요\n• 냉장고 음료를 교수님 책상까지 배달 (E) · 배달하면 배터리 충전\n• 날아오는 과제 폭탄은 좌우로 피하거나 SHIFT 방패로 막기\n• 1/2/3/4/SPACE 키를 각각 2초 안에 연속 입력\n• 입력 완료 후 2초 안에 ‘네, 교수님!’을 누르고 음료 2회 전달을 완료하세요", "난이도  ★★★★☆", "♡ 0 / 100", BeginQuest);
     }
 
-    private void BeginQuest() { active = true; remaining=duration; battery=60f; hazardCooldown=3f; MissionHUD.Instance?.SetTimer(remaining, duration); RefreshHUD(); MissionHUD.Instance?.Feedback("메일 148통 · 1분 제한 업무 시작!", true); }
+    private void BeginQuest()
+    {
+        active = true;
+        remaining = duration;
+        battery = 60f;
+        hazardCooldown = 3f;
+        MissionHUD.Instance?.SetTimer(remaining, duration);
+        RefreshHUD();
+        MissionHUD.Instance?.Feedback("메일 148통 · 1분 제한 업무 시작!", true);
+    }
 
     private void HandleInteraction()
     {
@@ -162,9 +168,13 @@ public sealed class LateNightMailMission : MonoBehaviour
         }
         if (carrying && professorPoint != null && Vector3.Distance(playerCamera.transform.position, professorPoint.position) < 4.5f)
         {
-            carrying = false; if (carriedCan != null) Destroy(carriedCan);
-            deliveries++; battery = Mathf.Min(100f, battery + 32f); score = Mathf.Min(100, score + 8);
-            affinity=Mathf.Min(100,affinity+20); MissionHUD.Instance?.SetAffinity(affinity);
+            carrying = false;
+            if (carriedCan != null) Destroy(carriedCan);
+            deliveries++;
+            battery = Mathf.Min(100f, battery + 32f);
+            score = Mathf.Min(100, score + 8);
+            affinity = Mathf.Min(100, affinity + 20);
+            MissionHUD.Instance?.SetAffinity(affinity);
             MissionHUD.Instance?.Feedback("전달 완료! 배터리를 충전했습니다.", true);
             if (deliveries == 1) StartQTE();
             if (deliveries >= 2 && qteComplete) Finish(true);
@@ -244,7 +254,8 @@ public sealed class LateNightMailMission : MonoBehaviour
         qteActive = false;
         MissionHUD.Instance?.SetQTEKeyPrompt(string.Empty);
         score = Mathf.Max(0, score - 12);
-        affinity=Mathf.Max(0,affinity-12); MissionHUD.Instance?.SetAffinity(affinity);
+        affinity = Mathf.Max(0, affinity - 12);
+        MissionHUD.Instance?.SetAffinity(affinity);
         battery = Mathf.Max(0, battery - 5f);
         MissionHUD.Instance?.Feedback(message, false);
         MissionHUD.Instance?.SetObjective("배터리 " + Mathf.CeilToInt(battery) + "% · 냉장고에서 음료를 가져와 교수님께 두 번 전달하세요.");
@@ -281,23 +292,27 @@ public sealed class LateNightMailMission : MonoBehaviour
     {
         if (hazardCooldown > 0 || playerCamera == null || professorPoint == null) return;
         hazardCooldown = Random.Range(4.5f, 7f);
+        if (professorAnimator != null) professorAnimator.SetTrigger("Throw");
         bool volley = Random.value > 0.55f;
-        int count = volley ? Random.Range(2,4) : 1;
+        int count = volley ? Random.Range(2, 4) : 1;
         MissionHUD.Instance?.Feedback(volley ? "과제 폭탄! 좌우로 피하세요!" : "새 과제가 날아옵니다!", false);
-        Vector3 toward = (playerCamera.transform.position-professorPoint.position).normalized;
-        Vector3 right = Vector3.Cross(Vector3.up,toward).normalized;
-        for(int i=0;i<count;i++)
+        Vector3 toward = (playerCamera.transform.position - professorPoint.position).normalized;
+        Vector3 right = Vector3.Cross(Vector3.up, toward).normalized;
+        for (int i = 0; i < count; i++)
         {
-            Vector3 from = professorPoint.position + new Vector3(Random.Range(-1.2f,1.2f),1.2f,-0.9f) + right*((i-(count-1)*0.5f)*0.34f);
-            Vector3 target = playerCamera.transform.position + toward*0.65f + right*((i-(count-1)*0.5f)*0.85f);
-            GameObject paper=GameObject.CreatePrimitive(PrimitiveType.Cube); paper.name="Incoming assignment · " +(i+1);
-            paper.transform.position=from; paper.transform.localScale=new Vector3(0.68f,0.035f,0.78f);
+            Vector3 from = professorPoint.position + new Vector3(Random.Range(-1.2f, 1.2f), 1.2f, -0.9f) + right * ((i - (count - 1) * 0.5f) * 0.34f);
+            Vector3 target = playerCamera.transform.position + toward * 0.65f + right * ((i - (count - 1) * 0.5f) * 0.85f);
+            GameObject paper = GameObject.CreatePrimitive(PrimitiveType.Cube);
+            paper.name = "Incoming assignment · " + (i + 1);
+            paper.transform.position = from;
+            paper.transform.localScale = new Vector3(0.68f, 0.035f, 0.78f);
             Material paperMaterial = new Material(Shader.Find("Universal Render Pipeline/Lit")) { color = new Color32(255, 231, 156, 255), enableInstancing = true };
             paperMaterial.EnableKeyword("_EMISSION");
             paperMaterial.SetColor("_EmissionColor", new Color(1f, 0.38f, 0.04f) * 1.6f);
             paper.GetComponent<Renderer>().material = paperMaterial;
-            Collider c=paper.GetComponent<Collider>(); if(c!=null) Destroy(c);
-            PaperHazard h=paper.AddComponent<PaperHazard>(); h.Initialize(target,playerCamera.transform,this,Random.Range(4.2f,5.2f),right*Random.Range(-1.1f,1.1f),Random.Range(0.8f,1.8f));
+            Collider c = paper.GetComponent<Collider>(); if (c != null) Destroy(c);
+            PaperHazard h = paper.AddComponent<PaperHazard>();
+            h.Initialize(target, playerCamera.transform, this, Random.Range(4.2f, 5.2f), right * Random.Range(-1.1f, 1.1f), Random.Range(0.8f, 1.8f));
         }
     }
 
@@ -310,7 +325,8 @@ public sealed class LateNightMailMission : MonoBehaviour
             return;
         }
         score = Mathf.Max(0, score - 12);
-        affinity=Mathf.Max(0,affinity-12); MissionHUD.Instance?.SetAffinity(affinity);
+        affinity = Mathf.Max(0, affinity - 12);
+        MissionHUD.Instance?.SetAffinity(affinity);
         battery = Mathf.Max(0, battery - 12f);
         MissionHUD.Instance?.Feedback("과제 파일에 맞았습니다! 호감도 -12 · 옆으로 피하세요.", false);
         RefreshHUD();
@@ -340,7 +356,11 @@ public sealed class LateNightMailMission : MonoBehaviour
         MissionHUD.Instance?.SetInteractionPrompt(string.Empty);
         if (timeExpired) MissionHUD.Instance?.ShowTimeOver();
         MissionHUD.Instance?.SetObjective(success ? string.Empty : timeExpired ? "시간 초과 · 점수를 기록했습니다. 복도로 돌아가세요." : "배터리 방전 · 점수를 기록했습니다. 복도로 돌아가세요.");
-        if (success) MissionHUD.Instance?.ShowMissionClear(score);
+        if (success)
+        {
+            if (professorAnimator != null) professorAnimator.SetTrigger("OnSuccess");
+            MissionHUD.Instance?.ShowMissionClear(score);
+        }
         else MissionHUD.Instance?.Feedback(timeExpired ? "시간이 다 됐습니다." : "배터리가 방전되었습니다.", false);
     }
 
