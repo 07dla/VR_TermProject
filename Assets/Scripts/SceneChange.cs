@@ -99,16 +99,90 @@ public class SceneChange : MonoBehaviour
         if (popupBackgroundUI != null) popupBackgroundUI.gameObject.SetActive(active);
     }
 
+    private Transform FindDoorLeaf()
+    {
+        foreach (Transform child in GetComponentsInChildren<Transform>(true))
+        {
+            if (child != transform && child.name == "Door leaf")
+                return child;
+        }
+        return GetComponent<MeshRenderer>() != null ? transform : null;
+    }
+
     IEnumerator FadeAndLoadScene()
     {
         isTransitioning = true;
-        float duration = 0.8f;
-        float elapsed = 0f;
+        if (MissionHUD.Instance != null)
+            MissionHUD.Instance.SetInteractionPrompt(string.Empty);
+        if (player == null)
+            player = FindFirstObjectByType<PlayerMove>();
 
-        while (elapsed < duration)
+        Transform doorLeaf = FindDoorLeaf();
+        Vector3 hingeWorldPos = Vector3.zero;
+        float openSign = 1f;
+
+        if (doorLeaf != null)
         {
-            elapsed += Time.deltaTime;
-            alpha = Mathf.Clamp01(elapsed / duration);
+            foreach (Collider c in doorLeaf.GetComponentsInChildren<Collider>(true))
+                if (!c.isTrigger) c.enabled = false;
+
+            Bounds bounds = new Bounds(doorLeaf.position, Vector3.zero);
+            Renderer[] renderers = doorLeaf.GetComponentsInChildren<Renderer>(true);
+            for (int i = 0; i < renderers.Length; i++)
+            {
+                if (i == 0) bounds = renderers[i].bounds;
+                else bounds.Encapsulate(renderers[i].bounds);
+            }
+
+            // 다른 문들은 기존과 100% 동일, 03_Stage_Ock만 복도에서 볼 때 왼쪽 경첩으로 설정
+            // 경첩 위치는 지금 맞으니까 그대로 유지!
+            float hingeSide = (targetSceneName == "03_Stage_Ock") ? 1f : -1f;
+            Vector3 hingeEdgeOffset;
+            if (bounds.size.x >= bounds.size.z)
+                hingeEdgeOffset = new Vector3(bounds.extents.x * hingeSide, 0f, 0f);
+            else
+                hingeEdgeOffset = new Vector3(0f, 0f, bounds.extents.z * hingeSide);
+
+            hingeWorldPos = bounds.center + hingeEdgeOffset;
+
+            // 경첩이 반대편에 있으므로 openSign도 1f여야 방 안쪽으로 열립니다!
+            openSign = 1f;
+        }
+
+        // 1단계: 문이 1.15초 동안 여유롭고 부드럽게 85도 회전하며 열림
+        float openDuration = 1.15f;
+        float openElapsed = 0f;
+        float lastAngle = 0f;
+        const float targetOpenAngle = 85f;
+
+        while (openElapsed < openDuration)
+        {
+            openElapsed += Time.deltaTime;
+            float t = Mathf.Clamp01(openElapsed / openDuration);
+            float eased = 1f - Mathf.Pow(1f - t, 3f);
+            float currentAngle = targetOpenAngle * eased;
+            float deltaAngle = currentAngle - lastAngle;
+            lastAngle = currentAngle;
+
+            if (doorLeaf != null)
+                doorLeaf.RotateAround(hingeWorldPos, Vector3.up, deltaAngle * openSign);
+
+            // 문이 70% 이상 충분히 열린 뒤부터 서서히 화면이 어두워지기 시작
+            if (t > 0.70f)
+                alpha = Mathf.Clamp01((t - 0.70f) / 0.30f * 0.45f);
+
+            yield return null;
+        }
+
+        // 2단계: 문이 다 열린 뒤 0.3초 동안 완전히 어두워지며 씬 전환
+        float fadeDuration = 0.3f;
+        float fadeElapsed = 0f;
+        float startAlpha = alpha;
+
+        while (fadeElapsed < fadeDuration)
+        {
+            fadeElapsed += Time.deltaTime;
+            alpha = Mathf.Lerp(startAlpha, 1f, Mathf.Clamp01(fadeElapsed / fadeDuration));
             yield return null;
         }
 
