@@ -47,6 +47,7 @@ public static class GameProgress
     {
         foreach (string key in new[] { "SeoDone", "LeeDone", "OckDone", "SeoScore", "LeeScore", "OckScore" })
             PlayerPrefs.DeleteKey(Prefix + key);
+        PlayerPrefs.SetInt(Prefix + "OpeningStorySeen", 0);
         PlayerPrefs.Save();
     }
 
@@ -55,9 +56,10 @@ public static class GameProgress
         get
         {
             if (!AllComplete) return "미완료";
-            float average = TotalScore / 3f;
-            if (average >= 90f) return "A+";
-            if (average >= 60f) return "B+";
+            int total = TotalScore;
+            if (total >= 250) return "A+";
+            if (total >= 200) return "B+";
+            if (total >= 150) return "C+";
             return "F";
         }
     }
@@ -70,6 +72,7 @@ public static class GameProgress
             {
                 case "A+": return 4.5f;
                 case "B+": return 3.5f;
+                case "C+": return 2.5f;
                 case "F": return 0f;
                 default: return 0f;
             }
@@ -84,6 +87,7 @@ public static class GameProgress
             {
                 case "A+": return "자네, 대학원 진학해볼 생각 없는가?";
                 case "B+": return "다음 학기엔 더 노력하게나.";
+                case "C+": return "아슬아슬하게 학점은 면했군. 기초부터 다시 다지게.";
                 case "F": return "재수강 때 보세. 연구실 청소부터 시작하게.";
                 default: return "세 연구실의 보충 미션을 모두 완료하면 성적을 확인할 수 있습니다.";
             }

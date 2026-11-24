@@ -32,7 +32,7 @@ public sealed class FinalGradeController : MonoBehaviour
 
     private static void HideProfessorMissionHud()
     {
-        foreach (MissionHUD hud in FindObjectsOfType<MissionHUD>(true))
+        foreach (MissionHUD hud in FindObjectsByType<MissionHUD>(FindObjectsInactive.Include, FindObjectsSortMode.None))
             foreach (Canvas canvas in hud.GetComponentsInChildren<Canvas>(true))
                 canvas.enabled = false;
     }
@@ -90,6 +90,8 @@ public sealed class FinalGradeController : MonoBehaviour
                 speechBubble.rotation = Quaternion.LookRotation(lookDir);
         }
 
+        bool vrPressed = PlayerMove.IsVRInteractPressed();
+
         if (!transcriptShown)
         {
             bool near = playerCamera != null && assistant != null && Vector3.Distance(playerCamera.transform.position, assistant.position) < 3.2f;
@@ -101,10 +103,10 @@ public sealed class FinalGradeController : MonoBehaviour
             {
                 interactionPanel.SetActive(near);
                 if (near && interactionPrompt != null)
-                    interactionPrompt.text = "[E]를 눌러 최종 성적표를 수령하세요.";
+                    interactionPrompt.text = "[E / 컨트롤러 버튼]을 눌러 최종 성적표를 수령하세요.";
             }
 
-            if (near && Keyboard.current?.eKey.wasPressedThisFrame == true)
+            if (near && (Keyboard.current?.eKey.wasPressedThisFrame == true || vrPressed))
             {
                 transcriptShown = true;
                 if (interactionPanel != null) interactionPanel.SetActive(false);
@@ -114,11 +116,10 @@ public sealed class FinalGradeController : MonoBehaviour
         }
         else
         {
-            // 성적표가 열린 상태에서 Enter(또는 숫자패드 Enter)를 누르면 재시작
-            bool enterPressed = Keyboard.current != null &&
-                (Keyboard.current.enterKey.wasPressedThisFrame || Keyboard.current.numpadEnterKey.wasPressedThisFrame);
+            bool enterPressed = (Keyboard.current != null &&
+                (Keyboard.current.enterKey.wasPressedThisFrame || Keyboard.current.numpadEnterKey.wasPressedThisFrame)) || vrPressed;
 
-            if (enterPressed)
+            if (enterPressed && stampTime > 0.45f)
             {
                 StartNewSemester();
                 return;
@@ -168,12 +169,12 @@ public sealed class FinalGradeController : MonoBehaviour
         scaler.uiScaleMode = CanvasScaler.ScaleMode.ScaleWithScreenSize;
         scaler.referenceResolution = new Vector2(1920, 1080);
 
-        interactionPanel = MakePanel(canvasObject.transform, "Prompt plate", new Color32(14, 29, 43, 238), new Vector2(0, 72), new Vector2(720, 78)).gameObject;
+        interactionPanel = MakePanel(canvasObject.transform, "Prompt plate", new Color32(14, 29, 43, 238), new Vector2(0, 72), new Vector2(820, 78)).gameObject;
         TMP_FontAsset font = MissionHUD.Instance != null && MissionHUD.Instance.koreanFont != null
             ? MissionHUD.Instance.koreanFont : TMP_Settings.defaultFontAsset;
-        interactionPrompt = MakeLabel(interactionPanel.transform, "Prompt text", "[E]를 눌러 최종 성적표를 수령하세요.", 27,
+        interactionPrompt = MakeLabel(interactionPanel.transform, "Prompt text", "[E / 컨트롤러 버튼]을 눌러 최종 성적표를 수령하세요.", 26,
             new Color32(255, 225, 170, 255), new Vector2(.5f, .5f), new Vector2(.5f, .5f), Vector2.zero,
-            new Vector2(690, 68), font, TextAlignmentOptions.Center);
+            new Vector2(790, 68), font, TextAlignmentOptions.Center);
         interactionPanel.SetActive(false);
     }
 
@@ -182,7 +183,7 @@ public sealed class FinalGradeController : MonoBehaviour
         Cursor.visible = true;
         Cursor.lockState = CursorLockMode.None;
 
-        if (FindObjectOfType<EventSystem>() == null)
+        if (FindFirstObjectByType<EventSystem>() == null)
         {
             new GameObject("EventSystem", typeof(EventSystem), typeof(InputSystemUIInputModule));
         }
@@ -302,21 +303,59 @@ public sealed class FinalGradeController : MonoBehaviour
                 new Vector2(.5f, .5f), new Vector2(.5f, .5f), new Vector2(410, y), new Vector2(84, 28), font, TextAlignmentOptions.Center).fontStyle = FontStyles.Bold;
         }
 
-        MakePanel(paper, "Summary bar border", goldSoft, new Vector2(0, -120), new Vector2(760, 40));
-        MakePanel(paper, "Summary bar bg", ivoryTint, new Vector2(0, -120), new Vector2(756, 36));
+        MakePanel(paper, "Summary bar border", goldSoft, new Vector2(0, -116), new Vector2(760, 38));
+        MakePanel(paper, "Summary bar bg", ivoryTint, new Vector2(0, -116), new Vector2(756, 34));
         MakeLabel(paper, "Total score", complete ? "총점   " + score : score, 20, navyDark,
-            new Vector2(.5f, .5f), new Vector2(.5f, .5f), new Vector2(0, -120), new Vector2(740, 36), font, TextAlignmentOptions.Center).fontStyle = FontStyles.Bold;
+            new Vector2(.5f, .5f), new Vector2(.5f, .5f), new Vector2(0, -116), new Vector2(740, 34), font, TextAlignmentOptions.Center).fontStyle = FontStyles.Bold;
 
-        Color gradeColor = grade == "A+" ? new Color32(28, 102, 74, 255) : grade == "B+" ? new Color32(34, 88, 145, 255) : new Color32(158, 59, 53, 255);
-        MakeLabel(paper, "Grade label caption", "FINAL GRADE", 13, new Color32(138, 126, 102, 255),
-            new Vector2(.5f, .5f), new Vector2(.5f, .5f), new Vector2(0, -155), new Vector2(240, 22), font, TextAlignmentOptions.Center).fontStyle = FontStyles.Bold;
-        MakeLabel(paper, "Grade", grade, 94, gradeColor,
-            new Vector2(.5f, .5f), new Vector2(.5f, .5f), new Vector2(0, -206), new Vector2(380, 112), font, TextAlignmentOptions.Center).fontStyle = FontStyles.Bold;
+        // 등급별 메인 색상 & 은은한 배경 하이라이트 색상 (A+: 붉은색, B+: 파란색, C+: 초록색, F: 검정색)
+        Color32 gradeColor;
+        Color32 gradeBadgeBg;
+        Color32 gradeBadgeBorder;
+        switch (grade)
+        {
+            case "A+":
+                gradeColor = new Color32(204, 34, 43, 255);
+                gradeBadgeBg = new Color32(254, 240, 241, 255);
+                gradeBadgeBorder = new Color32(228, 152, 156, 255);
+                break;
+            case "B+":
+                gradeColor = new Color32(24, 92, 184, 255);
+                gradeBadgeBg = new Color32(238, 245, 254, 255);
+                gradeBadgeBorder = new Color32(150, 184, 232, 255);
+                break;
+            case "C+":
+                gradeColor = new Color32(24, 134, 78, 255);
+                gradeBadgeBg = new Color32(237, 249, 242, 255);
+                gradeBadgeBorder = new Color32(146, 208, 174, 255);
+                break;
+            default: // F 또는 미완료
+                gradeColor = new Color32(22, 24, 28, 255);
+                gradeBadgeBg = new Color32(236, 234, 228, 255);
+                gradeBadgeBorder = new Color32(165, 162, 155, 255);
+                break;
+        }
+
+        // 성적 강조 박스 (중앙 하이라이트 배지)
+        MakePanel(paper, "Grade highlight border", gradeBadgeBorder, new Vector2(0, -198), new Vector2(330, 118));
+        MakePanel(paper, "Grade highlight bg", gradeBadgeBg, new Vector2(0, -198), new Vector2(322, 110));
+
+        MakeLabel(paper, "Grade label caption", "FINAL GRADE", 13, new Color32(118, 108, 86, 255),
+            new Vector2(.5f, .5f), new Vector2(.5f, .5f), new Vector2(0, -153), new Vector2(260, 22), font, TextAlignmentOptions.Center).fontStyle = FontStyles.Bold;
+
+        // 성적 글자 그림자 + 112pt 굵은 본문으로 시인성 극대화
+        TextMeshProUGUI gradeShadow = MakeLabel(paper, "Grade shadow", grade, 112, new Color32(0, 0, 0, 32),
+            new Vector2(.5f, .5f), new Vector2(.5f, .5f), new Vector2(3, -209), new Vector2(360, 118), font, TextAlignmentOptions.Center);
+        gradeShadow.fontStyle = FontStyles.Bold;
+
+        TextMeshProUGUI gradeLabel = MakeLabel(paper, "Grade", grade, 112, gradeColor,
+            new Vector2(.5f, .5f), new Vector2(.5f, .5f), new Vector2(0, -206), new Vector2(360, 118), font, TextAlignmentOptions.Center);
+        gradeLabel.fontStyle = FontStyles.Bold;
 
         MakeLabel(paper, "Ending", "“ " + ending + " ”", 19, new Color32(56, 58, 54, 255),
-            new Vector2(.5f, .5f), new Vector2(.5f, .5f), new Vector2(0, -268), new Vector2(880, 36), font, TextAlignmentOptions.Center);
+            new Vector2(.5f, .5f), new Vector2(.5f, .5f), new Vector2(0, -274), new Vector2(880, 36), font, TextAlignmentOptions.Center);
 
-        MakePanel(paper, "Bottom gold rule", goldRich, new Vector2(0, -304), new Vector2(1032, 2));
+        MakePanel(paper, "Bottom gold rule", goldRich, new Vector2(0, -306), new Vector2(1032, 2));
         MakeLabel(paper, "Issuing office", "동아대학교 컴퓨터공학과장   ·   위 성적을 정히 증명함", 16, new Color32(98, 92, 78, 255),
             new Vector2(.5f, .5f), new Vector2(.5f, .5f), new Vector2(0, -330), new Vector2(850, 30), font, TextAlignmentOptions.Center);
 
@@ -330,31 +369,30 @@ public sealed class FinalGradeController : MonoBehaviour
 
         Image sealImage = seal.GetComponent<Image>();
         sealImage.sprite = CreateSealSprite();
-        sealImage.color = new Color32(182, 38, 44, 245);
+        sealImage.color = gradeColor;
         sealImage.raycastTarget = false;
 
         CanvasGroup sealGroup = seal.GetComponent<CanvasGroup>();
         sealGroup.alpha = 0;
 
-        MakeLabel(seal.transform, "Seal top", "★  OFFICIAL  ★", 11, new Color32(182, 38, 44, 255),
+        MakeLabel(seal.transform, "Seal top", "★  OFFICIAL  ★", 11, gradeColor,
             new Vector2(.5f, .5f), new Vector2(.5f, .5f), new Vector2(0, 48), new Vector2(130, 22), font, TextAlignmentOptions.Center).fontStyle = FontStyles.Bold;
-        MakeLabel(seal.transform, "Stamped grade", grade, 48, new Color32(182, 38, 44, 255),
+        MakeLabel(seal.transform, "Stamped grade", grade, 50, gradeColor,
             new Vector2(.5f, .5f), new Vector2(.5f, .5f), new Vector2(0, 6), new Vector2(134, 66), font, TextAlignmentOptions.Center).fontStyle = FontStyles.Bold;
-        MakeLabel(seal.transform, "Seal caption", "컴퓨터공학과장 인", 13, new Color32(182, 38, 44, 255),
+        MakeLabel(seal.transform, "Seal caption", "컴퓨터공학과장 인", 13, gradeColor,
             new Vector2(.5f, .5f), new Vector2(.5f, .5f), new Vector2(0, -46), new Vector2(134, 25), font, TextAlignmentOptions.Center).fontStyle = FontStyles.Bold;
 
         stamp = sealRect;
         stamp.localScale = Vector3.one * 3.2f;
         stamp.localRotation = Quaternion.Euler(0, 0, -24f);
 
-        // 하단 다시 도전 버튼 (Enter 키 + 마우스 클릭 모두 지원)
-        MakePanel(canvasObject.transform, "Button border", goldRich, new Vector2(0, -456), new Vector2(468, 58));
-        Image restartButton = MakePanel(canvasObject.transform, "New semester button", navyDark, new Vector2(0, -456), new Vector2(462, 52));
+        MakePanel(canvasObject.transform, "Button border", goldRich, new Vector2(0, -456), new Vector2(560, 58));
+        Image restartButton = MakePanel(canvasObject.transform, "New semester button", navyDark, new Vector2(0, -456), new Vector2(554, 52));
         restartButton.raycastTarget = true;
         Button button = restartButton.gameObject.AddComponent<Button>();
         button.targetGraphic = restartButton;
-        MakeLabel(restartButton.transform, "New semester label", "새 학기 다시 도전하기  [Press Enter]", 19, new Color32(255, 243, 214, 255),
-            new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), Vector2.zero, new Vector2(440, 48), font, TextAlignmentOptions.Center).fontStyle = FontStyles.Bold;
+        MakeLabel(restartButton.transform, "New semester label", "새 학기 다시 도전하기  [Press Enter / 컨트롤러 버튼]", 18, new Color32(255, 243, 214, 255),
+            new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), Vector2.zero, new Vector2(530, 48), font, TextAlignmentOptions.Center).fontStyle = FontStyles.Bold;
         button.onClick.AddListener(StartNewSemester);
 
         revealTime = 0f;
@@ -405,7 +443,7 @@ public sealed class FinalGradeController : MonoBehaviour
             {
                 float radius = Vector2.Distance(new Vector2(x, y), new Vector2(center, center));
                 bool ring = Mathf.Abs(radius - 82f) < 3.4f || Mathf.Abs(radius - 72f) < 1.8f || Mathf.Abs(radius - 67f) < 1.0f;
-                pixels[y * size + x] = ring ? new Color32(182, 38, 44, 245) : new Color32(182, 38, 44, 0);
+                pixels[y * size + x] = ring ? new Color32(255, 255, 255, 245) : new Color32(255, 255, 255, 0);
             }
         texture.SetPixels32(pixels);
         texture.Apply();

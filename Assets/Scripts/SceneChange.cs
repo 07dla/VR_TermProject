@@ -3,7 +3,6 @@ using UnityEngine;
 using UnityEngine.SceneManagement;
 using UnityEngine.InputSystem;
 using TMPro;
-// UnityEngine.UI 구문 추가
 using UnityEngine.UI;
 
 public class SceneChange : MonoBehaviour
@@ -16,7 +15,7 @@ public class SceneChange : MonoBehaviour
     [Header("안내 팝업 설정")]
     public string promptMessage = "E키를 눌러 서정일 교수님 연구실 입장";
     public TextMeshProUGUI promptTextUI;
-    public Image popupBackgroundUI; // 반투명 배경 연결용 추가
+    public Image popupBackgroundUI;
 
     private bool isPlayerNearby = false;
     private bool isTransitioning = false;
@@ -41,7 +40,6 @@ public class SceneChange : MonoBehaviour
         fadeTexture.SetPixel(0, 0, Color.black);
         fadeTexture.Apply();
 
-        // 시작 시 텍스트와 배경 모두 끄기
         SetActivePopup(false);
     }
 
@@ -50,10 +48,8 @@ public class SceneChange : MonoBehaviour
         if (other.GetComponentInParent<PlayerMove>() == null) return;
         isPlayerNearby = true;
         blockedMessage = false;
-        
+
         if (promptTextUI != null) promptTextUI.text = promptMessage;
-        
-        // 팝업 켜기
         SetActivePopup(true);
     }
 
@@ -62,14 +58,11 @@ public class SceneChange : MonoBehaviour
         if (other.GetComponentInParent<PlayerMove>() == null) return;
         isPlayerNearby = false;
         blockedMessage = false;
-        // 팝업 끄기
         SetActivePopup(false);
     }
 
     void Update()
     {
-        // Corridor doors share one popup, so their proximity must stay event-driven;
-        // polling every door would let an unrelated door hide the active prompt.
         if (promptTextUI == null && player == null) player = FindFirstObjectByType<PlayerMove>();
         if (promptTextUI == null && player != null && proximityTrigger != null)
         {
@@ -79,7 +72,11 @@ public class SceneChange : MonoBehaviour
             if (MissionHUD.Instance != null)
                 MissionHUD.Instance.SetInteractionPrompt(isPlayerNearby ? (blockedMessage ? "먼저 세 연구실의 특별 보충 미션을 모두 완료하세요." : promptMessage) : string.Empty);
         }
-        if (isPlayerNearby && !isTransitioning && Keyboard.current != null && Keyboard.current.eKey.wasPressedThisFrame)
+
+        // PC 키보드 E키 또는 오큘러스 컨트롤러 버튼(A / 트리거) 감지
+        bool interactPressed = (Keyboard.current != null && Keyboard.current.eKey.wasPressedThisFrame) || PlayerMove.IsVRInteractPressed();
+
+        if (isPlayerNearby && !isTransitioning && interactPressed)
         {
             if (requiresAllMissions && !GameProgress.AllComplete)
             {
@@ -90,14 +87,12 @@ public class SceneChange : MonoBehaviour
             }
             if (!string.IsNullOrEmpty(targetSceneName))
             {
-                // 이동 시작 시 팝업 끄기
                 SetActivePopup(false);
                 StartCoroutine(FadeAndLoadScene());
             }
         }
     }
 
-    // 텍스트와 배경을 한꺼번에 켜고 끄는 편의 함수
     private void SetActivePopup(bool active)
     {
         if (promptTextUI != null) promptTextUI.gameObject.SetActive(active);
@@ -125,23 +120,18 @@ public class SceneChange : MonoBehaviour
         if (doorAlreadyOpen) return;
         doorAlreadyOpen = true;
 
-        // Keep the actual door leaf centered in the golden frame. Only its solid
-        // collider is disabled below; the trigger stays here for the E prompt.
         MeshRenderer sourceRenderer = GetComponent<MeshRenderer>();
         if (sourceRenderer != null) sourceRenderer.enabled = true;
 
         foreach (Collider candidate in GetComponents<Collider>())
             if (!candidate.isTrigger) candidate.enabled = false;
 
-        // This is a solid decorative panel behind the closed door. Hide it when
-        // the route opens so it does not visually fill the doorway.
         GameObject surround = GameObject.Find("End portal surround");
         Renderer surroundRenderer = surround != null ? surround.GetComponent<Renderer>() : null;
         if (surroundRenderer != null) surroundRenderer.enabled = false;
 
         CreatePortalFrame();
 
-        // Warm light and a short banner draw attention to the framed office door.
         GameObject beacon = new GameObject("Department office · golden guidance light");
         beacon.transform.position = new Vector3(0f, 2.45f, 13.55f);
         beacon.transform.rotation = Quaternion.LookRotation(Vector3.back, Vector3.up);
@@ -168,7 +158,6 @@ public class SceneChange : MonoBehaviour
                 }
             }
         }
-
 
         MissionHUD.Instance?.SetObjective("세 미션 완료! 금빛으로 열린 학과사무실로 가서 최종 성적표를 받으세요.");
         ShowFinalRouteBanner();
@@ -275,7 +264,6 @@ public class SceneChange : MonoBehaviour
     }
 }
 
-/// <summary>Warm emissive trim that breathes gently around the unlocked office doorway.</summary>
 public sealed class PortalFramePulse : MonoBehaviour
 {
     private Renderer[] pieces;

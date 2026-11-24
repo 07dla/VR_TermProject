@@ -9419,10 +9419,13 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::PlayerMove
   moveSpeed: 4.5
   mouseSensitivity: 0.12
+  vrTurnSpeed: 85
   gravity: -18
   pitchLimit: 82
   lockCursorOnStart: 1
   fallRespawnY: -8
+  enableVRSupport: 1
+  vrHudDistance: 1.65
 --- !u!143 &1204243033
 CharacterController:
   m_ObjectHideFlags: 0
@@ -10902,8 +10905,8 @@ MonoBehaviour:
   m_fontMaterials: []
   m_fontColor32:
     serializedVersion: 2
-    rgba: 4293391094
-  m_fontColor: {r: 0.9647059, g: 0.9490196, b: 0.90588236, a: 1}
+    rgba: 4292539130
+  m_fontColor: {r: 0.98039216, g: 0.9490196, b: 0.85490197, a: 1}
   m_enableVertexGradient: 0
   m_colorMode: 3
   m_fontColorGradient:
@@ -16111,8 +16114,8 @@ Transform:
   m_GameObject: {fileID: 2074644049}
   serializedVersion: 2
   m_LocalRotation: {x: -0, y: -0, z: -0, w: 1}
-  m_LocalPosition: {x: 2.7896, y: 0.781, z: 3.3161}
-  m_LocalScale: {x: 0.540538, y: 0.3528776, z: 0.52042377}
+  m_LocalPosition: {x: 2.859, y: 0.926, z: 3.4058}
+  m_LocalScale: {x: 1.2978572, y: 1.2053694, z: 1.1801007}
   m_ConstrainProportionsScale: 0
   m_Children: []
   m_Father: {fileID: 727463900}
