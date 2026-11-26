@@ -44,7 +44,8 @@ public sealed class LateNightMailMission : MonoBehaviour
         if (professorAnimator == null && professor != null)
             professorAnimator = professor.GetComponentInChildren<Animator>();
 
-        GameObject fridge = GameObject.Find("Research refrigerator");
+        GameObject fridge = GameObject.Find("Refrigerator04");
+        if (fridge == null) fridge = GameObject.Find("Research refrigerator");
         fridgePoint = fridge != null ? fridge.transform : null;
         remaining = duration;
         AddLateNightDisplayEffects();
