@@ -101,12 +101,110 @@ public class SceneChange : MonoBehaviour
 
     private Transform FindDoorLeaf()
     {
-        foreach (Transform child in GetComponentsInChildren<Transform>(true))
+        Transform[] candidates = GetComponentsInChildren<Transform>(true);
+        foreach (Transform candidate in candidates)
+            if (candidate != transform && candidate.name == "Door leaf")
+                return candidate;
+
+        MeshFilter rootMesh = GetComponent<MeshFilter>();
+        if (rootMesh != null && rootMesh.sharedMesh != null && GetComponent<Renderer>() != null)
+            return transform;
+        if (GetComponent<SkinnedMeshRenderer>() != null)
+            return transform;
+
+        // Seo's visible door is nested under a scaled wrapper. Rotate the wrapper assembly,
+        // like Lee's prefab root, so the door and its plaque keep the same hinge motion.
+        foreach (Transform candidate in candidates)
         {
-            if (child != transform && child.name == "Door leaf")
-                return child;
+            if (candidate == transform || IsDoorIdentityBranch(candidate)) continue;
+            MeshFilter mesh = candidate.GetComponent<MeshFilter>();
+            if ((mesh != null && mesh.sharedMesh != null && candidate.GetComponent<Renderer>() != null) ||
+                candidate.GetComponent<SkinnedMeshRenderer>() != null)
+                return transform;
         }
-        return GetComponent<MeshRenderer>() != null ? transform : null;
+
+        Renderer ownRenderer = GetComponent<Renderer>();
+        return ownRenderer != null && ownRenderer.bounds.size.sqrMagnitude > 0.01f ? transform : null;
+    }
+
+    private bool IsDoorIdentityBranch(Transform candidate)
+    {
+        for (Transform current = candidate; current != null && current != transform; current = current.parent)
+            if (current.name.StartsWith("Door identity", System.StringComparison.OrdinalIgnoreCase))
+                return true;
+        return false;
+    }
+
+    private Bounds GetDoorBounds(Transform doorLeaf)
+    {
+        Transform bestMeshTransform = null;
+        float largestDoorMesh = 0f;
+        foreach (Transform candidate in doorLeaf.GetComponentsInChildren<Transform>(true))
+        {
+            if (IsDoorIdentityBranch(candidate)) continue;
+            MeshFilter mesh = candidate.GetComponent<MeshFilter>();
+            Renderer renderer = candidate.GetComponent<Renderer>();
+            bool hasMesh = (mesh != null && mesh.sharedMesh != null && renderer != null) ||
+                           candidate.GetComponent<SkinnedMeshRenderer>() != null;
+            if (!hasMesh || renderer == null) continue;
+
+            float meshSize = renderer.bounds.size.sqrMagnitude;
+            if (meshSize > largestDoorMesh)
+            {
+                largestDoorMesh = meshSize;
+                bestMeshTransform = candidate;
+            }
+        }
+        if (bestMeshTransform != null)
+        {
+            Renderer doorRenderer = bestMeshTransform.GetComponent<Renderer>();
+            if (doorRenderer != null && doorRenderer.bounds.size.sqrMagnitude > 0.0001f)
+                return doorRenderer.bounds;
+        }
+
+        Bounds bounds = new Bounds(doorLeaf.position, Vector3.zero);
+        bool hasBounds = false;
+        foreach (Renderer renderer in doorLeaf.GetComponentsInChildren<Renderer>(true))
+        {
+            if (renderer == null || IsDoorIdentityBranch(renderer.transform) ||
+                renderer.bounds.size.sqrMagnitude < 0.0001f) continue;
+            if (!hasBounds) { bounds = renderer.bounds; hasBounds = true; }
+            else bounds.Encapsulate(renderer.bounds);
+        }
+        if (hasBounds) return bounds;
+
+        Collider collider = doorLeaf.GetComponent<Collider>();
+        if (collider == null) collider = doorLeaf.GetComponentInChildren<Collider>(true);
+        return collider != null ? collider.bounds : new Bounds(doorLeaf.position, new Vector3(1.2f, 2.4f, 0.2f));
+    }
+
+    private void AttachDoorDecorationsToLeaf(Transform doorLeaf, Bounds doorBounds)
+    {
+        foreach (Transform candidate in GetComponentsInChildren<Transform>(true))
+        {
+            if (candidate == transform || candidate == doorLeaf || candidate.IsChildOf(doorLeaf)) continue;
+            if (candidate.name.StartsWith("Door identity", System.StringComparison.OrdinalIgnoreCase) ||
+                IsDoorHardwareName(candidate.name))
+                candidate.SetParent(doorLeaf, true);
+        }
+
+        Bounds attachmentArea = doorBounds;
+        attachmentArea.Expand(new Vector3(0.9f, 0.9f, 1.2f));
+        foreach (Transform candidate in UnityEngine.Object.FindObjectsByType<Transform>(FindObjectsSortMode.None))
+        {
+            if (candidate == doorLeaf || candidate.IsChildOf(doorLeaf) ||
+                candidate.gameObject.scene != doorLeaf.gameObject.scene ||
+                !IsDoorHardwareName(candidate.name) || !attachmentArea.Contains(candidate.position))
+                continue;
+            candidate.SetParent(doorLeaf, true);
+        }
+    }
+
+    private static bool IsDoorHardwareName(string objectName)
+    {
+        return objectName.IndexOf("handle", System.StringComparison.OrdinalIgnoreCase) >= 0 ||
+               objectName.IndexOf("knob", System.StringComparison.OrdinalIgnoreCase) >= 0 ||
+               objectName.Contains("손잡이");
     }
 
     IEnumerator FadeAndLoadScene()
@@ -126,17 +224,11 @@ public class SceneChange : MonoBehaviour
             foreach (Collider c in doorLeaf.GetComponentsInChildren<Collider>(true))
                 if (!c.isTrigger) c.enabled = false;
 
-            Bounds bounds = new Bounds(doorLeaf.position, Vector3.zero);
-            Renderer[] renderers = doorLeaf.GetComponentsInChildren<Renderer>(true);
-            for (int i = 0; i < renderers.Length; i++)
-            {
-                if (i == 0) bounds = renderers[i].bounds;
-                else bounds.Encapsulate(renderers[i].bounds);
-            }
+            Bounds bounds = GetDoorBounds(doorLeaf);
+            AttachDoorDecorationsToLeaf(doorLeaf, bounds);
 
-            // 다른 문들은 기존과 100% 동일, 03_Stage_Ock만 복도에서 볼 때 왼쪽 경첩으로 설정
-            // 경첩 위치는 지금 맞으니까 그대로 유지!
-            float hingeSide = (targetSceneName == "03_Stage_Ock") ? 1f : -1f;
+            // Ock's handle is on +Z, so keep the hinge on the opposite edge.
+            float hingeSide = -1f;
             Vector3 hingeEdgeOffset;
             if (bounds.size.x >= bounds.size.z)
                 hingeEdgeOffset = new Vector3(bounds.extents.x * hingeSide, 0f, 0f);
@@ -145,8 +237,9 @@ public class SceneChange : MonoBehaviour
 
             hingeWorldPos = bounds.center + hingeEdgeOffset;
 
-            // 경첩이 반대편에 있으므로 openSign도 1f여야 방 안쪽으로 열립니다!
-            openSign = 1f;
+            // Open outward toward the player's side of the doorway.
+            if (targetSceneName == "03_Stage_Ock" && player != null)
+                openSign = GetSwingSignTowardPlayer(bounds, hingeSide, player.transform.position);
         }
 
         // 1단계: 문이 1.15초 동안 여유롭고 부드럽게 85도 회전하며 열림
@@ -189,6 +282,22 @@ public class SceneChange : MonoBehaviour
         SceneManager.LoadScene(targetSceneName);
     }
 
+    private static float GetSwingSignTowardPlayer(Bounds doorBounds, float hingeSide, Vector3 playerPosition)
+    {
+        bool widthAlongX = doorBounds.size.x >= doorBounds.size.z;
+        Vector3 widthAxis = widthAlongX ? Vector3.right : Vector3.forward;
+        Vector3 doorNormal = widthAlongX ? Vector3.forward : Vector3.right;
+        float playerSide = Vector3.Dot(playerPosition - doorBounds.center, doorNormal);
+
+        if (Mathf.Abs(playerSide) < 0.05f)
+            return 1f;
+
+        Vector3 freeEdgeDirection = -widthAxis * hingeSide;
+        Vector3 positiveRotationDirection = Vector3.Cross(Vector3.up, freeEdgeDirection);
+        Vector3 outwardDirection = doorNormal * Mathf.Sign(playerSide);
+        return Vector3.Dot(positiveRotationDirection, outwardDirection) >= 0f ? 1f : -1f;
+    }
+
     private void UnlockDepartmentOffice()
     {
         if (doorAlreadyOpen) return;
@@ -196,6 +305,10 @@ public class SceneChange : MonoBehaviour
 
         MeshRenderer sourceRenderer = GetComponent<MeshRenderer>();
         if (sourceRenderer != null) sourceRenderer.enabled = true;
+        Transform officeDoorLeaf = FindDoorLeaf() ?? transform;
+        Bounds officeDoorBounds = GetDoorBounds(officeDoorLeaf);
+        AttachDoorDecorationsToLeaf(officeDoorLeaf, officeDoorBounds);
+        EnsureOfficeDoorHandle(officeDoorLeaf, officeDoorBounds);
 
         foreach (Collider candidate in GetComponents<Collider>())
             if (!candidate.isTrigger) candidate.enabled = false;
@@ -204,7 +317,7 @@ public class SceneChange : MonoBehaviour
         Renderer surroundRenderer = surround != null ? surround.GetComponent<Renderer>() : null;
         if (surroundRenderer != null) surroundRenderer.enabled = false;
 
-        CreatePortalFrame();
+        CreatePortalFrame(officeDoorBounds);
 
         GameObject beacon = new GameObject("Department office · golden guidance light");
         beacon.transform.position = new Vector3(0f, 2.45f, 13.55f);
@@ -237,7 +350,65 @@ public class SceneChange : MonoBehaviour
         ShowFinalRouteBanner();
     }
 
-    private void CreatePortalFrame()
+    private void EnsureOfficeDoorHandle(Transform doorLeaf, Bounds doorBounds)
+    {
+        foreach (Transform child in doorLeaf.GetComponentsInChildren<Transform>(true))
+        {
+            if (child != doorLeaf && IsDoorHardwareName(child.name))
+                return;
+        }
+
+        GameObject handle = new GameObject("Department office · attached brass handle");
+        handle.transform.SetParent(doorLeaf, false);
+        handle.transform.localPosition = doorLeaf.InverseTransformPoint(new Vector3(
+            doorBounds.max.x - Mathf.Clamp(doorBounds.size.x * 0.20f, 0.30f, 0.45f),
+            doorBounds.center.y,
+            doorBounds.min.z - 0.025f));
+        handle.transform.localRotation = Quaternion.identity;
+
+        Shader shader = Shader.Find("Universal Render Pipeline/Lit");
+        if (shader == null) shader = Shader.Find("Standard");
+        Material brass = new Material(shader);
+        Color brassColor = new Color32(226, 172, 67, 255);
+        brass.color = brassColor;
+        if (brass.HasProperty("_BaseColor")) brass.SetColor("_BaseColor", brassColor);
+        if (brass.HasProperty("_Color")) brass.SetColor("_Color", brassColor);
+        if (brass.HasProperty("_Metallic")) brass.SetFloat("_Metallic", 0.72f);
+        if (brass.HasProperty("_Smoothness")) brass.SetFloat("_Smoothness", 0.76f);
+
+        Vector3 parentScale = doorLeaf.lossyScale;
+        parentScale = new Vector3(
+            Mathf.Max(Mathf.Abs(parentScale.x), 0.001f),
+            Mathf.Max(Mathf.Abs(parentScale.y), 0.001f),
+            Mathf.Max(Mathf.Abs(parentScale.z), 0.001f));
+        CreateHandlePart(handle.transform, "Handle plate", PrimitiveType.Cube,
+            Vector3.zero, new Vector3(0.12f, 0.16f, 0.025f), parentScale, brass);
+        CreateHandlePart(handle.transform, "Handle pivot", PrimitiveType.Sphere,
+            doorLeaf.InverseTransformVector(doorLeaf.forward * -0.035f),
+            new Vector3(0.075f, 0.075f, 0.075f), parentScale, brass);
+        CreateHandlePart(handle.transform, "Handle lever", PrimitiveType.Cube,
+            doorLeaf.InverseTransformVector(doorLeaf.right * 0.10f + doorLeaf.forward * -0.045f),
+            new Vector3(0.20f, 0.035f, 0.04f), parentScale, brass);
+    }
+
+    private static void CreateHandlePart(Transform parent, string objectName, PrimitiveType shape,
+        Vector3 localPosition, Vector3 worldSize, Vector3 parentScale, Material material)
+    {
+        GameObject part = GameObject.CreatePrimitive(shape);
+        part.name = objectName;
+        part.transform.SetParent(parent, false);
+        part.transform.localPosition = localPosition;
+        part.transform.localScale = new Vector3(
+            worldSize.x / parentScale.x,
+            worldSize.y / parentScale.y,
+            worldSize.z / parentScale.z);
+        Renderer renderer = part.GetComponent<Renderer>();
+        if (renderer != null) renderer.sharedMaterial = material;
+        Collider collider = part.GetComponent<Collider>();
+        if (collider != null) Destroy(collider);
+    }
+
+    private void CreatePortalFrame(Bounds doorBounds)
     {
         GameObject frame = new GameObject("Department office · golden door frame");
         Shader glowShader = Shader.Find("Universal Render Pipeline/Lit");
@@ -246,10 +417,21 @@ public class SceneChange : MonoBehaviour
         glow.color = new Color32(255, 198, 83, 255);
         glow.EnableKeyword("_EMISSION");
         glow.SetColor("_EmissionColor", new Color(1f, 0.43f, 0.08f) * 2.6f);
-        AddFrameBeam(frame.transform, "Left", new Vector3(-1.24f, 1.5f, 14.78f), new Vector3(0.075f, 3.02f, 0.10f), glow);
-        AddFrameBeam(frame.transform, "Right", new Vector3(1.24f, 1.5f, 14.78f), new Vector3(0.075f, 3.02f, 0.10f), glow);
-        AddFrameBeam(frame.transform, "Header", new Vector3(0f, 3.01f, 14.78f), new Vector3(2.55f, 0.075f, 0.10f), glow);
-        AddFrameBeam(frame.transform, "Threshold", new Vector3(0f, 0.025f, 14.78f), new Vector3(2.48f, 0.045f, 0.22f), glow);
+
+        const float beamWidth = 0.075f;
+        const float frameDepth = 0.10f;
+        const float clearance = 0.06f;
+        float z = doorBounds.center.z - doorBounds.extents.z - frameDepth * 0.5f - 0.02f;
+        float sideX = doorBounds.extents.x + clearance + beamWidth * 0.5f;
+        float sideHeight = doorBounds.size.y + clearance;
+        float sideY = doorBounds.min.y + sideHeight * 0.5f;
+        float headerY = doorBounds.max.y + clearance + beamWidth * 0.5f;
+        float frameWidth = doorBounds.size.x + 2f * (clearance + beamWidth);
+
+        AddFrameBeam(frame.transform, "Left", new Vector3(doorBounds.center.x - sideX, sideY, z), new Vector3(beamWidth, sideHeight, frameDepth), glow);
+        AddFrameBeam(frame.transform, "Right", new Vector3(doorBounds.center.x + sideX, sideY, z), new Vector3(beamWidth, sideHeight, frameDepth), glow);
+        AddFrameBeam(frame.transform, "Header", new Vector3(doorBounds.center.x, headerY, z), new Vector3(frameWidth, beamWidth, frameDepth), glow);
+        AddFrameBeam(frame.transform, "Threshold", new Vector3(doorBounds.center.x, doorBounds.min.y + 0.0225f, z), new Vector3(frameWidth - beamWidth, 0.045f, 0.18f), glow);
         frame.AddComponent<PortalFramePulse>().Initialize(frame.GetComponentsInChildren<Renderer>());
     }
 

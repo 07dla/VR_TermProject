@@ -31,6 +31,11 @@ public sealed class LateNightMailMission : MonoBehaviour
 
     private void Start()
     {
+        GameObject fridge = GameObject.Find("Refrigerator04");
+        if (fridge == null) fridge = GameObject.Find("Research refrigerator");
+        fridgePoint = fridge != null ? fridge.transform : null;
+        if (fridge != null) EnsureFridgeBlockingCollider(fridge);
+
         if (GameProgress.LeeComplete)
         {
             complete = true;
@@ -44,9 +49,6 @@ public sealed class LateNightMailMission : MonoBehaviour
         if (professorAnimator == null && professor != null)
             professorAnimator = professor.GetComponentInChildren<Animator>();
 
-        GameObject fridge = GameObject.Find("Refrigerator04");
-        if (fridge == null) fridge = GameObject.Find("Research refrigerator");
-        fridgePoint = fridge != null ? fridge.transform : null;
         remaining = duration;
         AddLateNightDisplayEffects();
         MissionHUD.Instance?.SetTitle("02  /  메일 확인 · 에너지 배달");
@@ -56,6 +58,40 @@ public sealed class LateNightMailMission : MonoBehaviour
         affinity = 0;
         MissionHUD.Instance?.SetAffinity(0);
         OpenBriefing();
+    }
+
+    private static void EnsureFridgeBlockingCollider(GameObject fridge)
+    {
+        foreach (Collider existing in fridge.GetComponentsInChildren<Collider>(true))
+            if (existing != null && !existing.isTrigger) return;
+
+        Renderer[] renderers = fridge.GetComponentsInChildren<Renderer>(true);
+        bool hasBounds = false;
+        Bounds worldBounds = new Bounds(fridge.transform.position, Vector3.zero);
+        foreach (Renderer item in renderers)
+        {
+            if (item == null || item.bounds.size.sqrMagnitude < 0.0001f) continue;
+            if (!hasBounds) { worldBounds = item.bounds; hasBounds = true; }
+            else worldBounds.Encapsulate(item.bounds);
+        }
+        if (!hasBounds) return;
+
+        worldBounds.Expand(new Vector3(0.04f, 0.04f, 0.04f));
+        Transform root = fridge.transform;
+        Vector3 firstCorner = root.InverseTransformPoint(worldBounds.min);
+        Bounds localBounds = new Bounds(firstCorner, Vector3.zero);
+        for (int corner = 0; corner < 8; corner++)
+        {
+            Vector3 worldCorner = new Vector3(
+                (corner & 1) == 0 ? worldBounds.min.x : worldBounds.max.x,
+                (corner & 2) == 0 ? worldBounds.min.y : worldBounds.max.y,
+                (corner & 4) == 0 ? worldBounds.min.z : worldBounds.max.z);
+            localBounds.Encapsulate(root.InverseTransformPoint(worldCorner));
+        }
+
+        BoxCollider blocker = fridge.AddComponent<BoxCollider>();
+        blocker.center = localBounds.center;
+        blocker.size = localBounds.size;
     }
 
     private void AddLateNightDisplayEffects()
