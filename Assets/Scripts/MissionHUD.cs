@@ -424,28 +424,26 @@ public sealed class MissionHUD : MonoBehaviour
             shieldVisualRoot = new GameObject("Lee shield visual", typeof(RectTransform));
             shieldVisualRoot.transform.SetParent(canvas.transform, false);
             RectTransform rootRect = shieldVisualRoot.GetComponent<RectTransform>();
-            rootRect.anchorMin = rootRect.anchorMax = new Vector2(.80f, 0f);
-            rootRect.pivot = new Vector2(.5f, 0f);
-            rootRect.anchoredPosition = new Vector2(0f, 24f);
-            rootRect.sizeDelta = new Vector2(118f, 142f);
+            rootRect.anchorMin = rootRect.anchorMax = new Vector2(.5f, 0f);
+            rootRect.pivot = new Vector2(0f, .5f);
+            rootRect.anchoredPosition = new Vector2(390f, 189f);
+            rootRect.sizeDelta = new Vector2(236f, 284f);
 
-            GameObject outer = new GameObject("Shield glow", typeof(RectTransform), typeof(CanvasRenderer), typeof(ShieldShapeGraphic));
-            outer.transform.SetParent(shieldVisualRoot.transform, false);
-            RectTransform outerRect = outer.GetComponent<RectTransform>();
-            Stretch(outerRect);
-            ShieldShapeGraphic outerGraphic = outer.GetComponent<ShieldShapeGraphic>();
-            outerGraphic.color = new Color32(48, 178, 237, 155);
-            outerGraphic.raycastTarget = false;
+            GameObject imageObject = new GameObject("Shield image", typeof(RectTransform), typeof(CanvasRenderer), typeof(Image));
+            imageObject.transform.SetParent(shieldVisualRoot.transform, false);
+            Stretch(imageObject.GetComponent<RectTransform>());
 
-            GameObject inner = new GameObject("Shield center", typeof(RectTransform), typeof(CanvasRenderer), typeof(ShieldShapeGraphic));
-            inner.transform.SetParent(shieldVisualRoot.transform, false);
-            RectTransform innerRect = inner.GetComponent<RectTransform>();
-            Stretch(innerRect);
-            innerRect.offsetMin = new Vector2(9f, 9f);
-            innerRect.offsetMax = new Vector2(-9f, -9f);
-            ShieldShapeGraphic innerGraphic = inner.GetComponent<ShieldShapeGraphic>();
-            innerGraphic.color = new Color32(107, 227, 255, 105);
-            innerGraphic.raycastTarget = false;
+            Texture2D shieldTexture = Resources.Load<Texture2D>("LeeShieldIcon");
+            Image shieldImage = imageObject.GetComponent<Image>();
+            if (shieldTexture != null)
+            {
+                shieldImage.sprite = Sprite.Create(shieldTexture,
+                    new Rect(0f, 0f, shieldTexture.width, shieldTexture.height),
+                    new Vector2(0.5f, 0.5f), 100f);
+                shieldImage.preserveAspect = true;
+                shieldImage.color = Color.white;
+            }
+            shieldImage.raycastTarget = false;
         }
         shieldVisualRoot.SetActive(true);
     }
@@ -622,26 +620,5 @@ public sealed class MissionHUD : MonoBehaviour
         RectTransform rt = g.GetComponent<RectTransform>(); rt.anchorMin = anchorMin; rt.anchorMax = anchorMax; rt.pivot = new Vector2(anchorMin.x, anchorMin.y); rt.anchoredPosition = position; rt.sizeDelta = rectSize;
         TextMeshProUGUI text = g.GetComponent<TextMeshProUGUI>(); text.font = koreanFont != null ? koreanFont : TMP_Settings.defaultFontAsset; text.text = content; text.fontSize = size; text.color = color; text.alignment = align; text.raycastTarget = false; text.textWrappingMode = TextWrappingModes.Normal;
         return text;
-    }
-}
-
-public sealed class ShieldShapeGraphic : Graphic
-{
-    private static readonly Vector2[] Shape =
-    {
-        new Vector2(.12f, .88f), new Vector2(.28f, 1f), new Vector2(.72f, 1f), new Vector2(.88f, .88f),
-        new Vector2(.84f, .42f), new Vector2(.5f, .04f), new Vector2(.16f, .42f)
-    };
-
-    protected override void OnPopulateMesh(VertexHelper vertexHelper)
-    {
-        vertexHelper.Clear();
-        Rect rect = GetPixelAdjustedRect();
-        for (int i = 0; i < Shape.Length; i++)
-        {
-            Vector2 point = Shape[i];
-            vertexHelper.AddVert(new Vector3(rect.x + point.x * rect.width, rect.y + point.y * rect.height), color, Vector2.zero);
-        }
-        for (int i = 1; i < Shape.Length - 1; i++) vertexHelper.AddTriangle(0, i, i + 1);
     }
 }
