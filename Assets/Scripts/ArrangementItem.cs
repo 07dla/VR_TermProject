@@ -7,6 +7,8 @@ public sealed class ArrangementItem : MonoBehaviour
     [HideInInspector] public Quaternion originalRotation;
     [HideInInspector] public bool placed;
     private Renderer[] renderers;
+    private Collider[] colliders;
+    private bool[] colliderWasEnabled;
     private MaterialPropertyBlock block;
     private bool questGlow;
     private bool selected;
@@ -18,6 +20,10 @@ public sealed class ArrangementItem : MonoBehaviour
         originalPosition = transform.position;
         originalRotation = transform.rotation;
         renderers = GetComponentsInChildren<Renderer>();
+        colliders = GetComponentsInChildren<Collider>(true);
+        colliderWasEnabled = new bool[colliders.Length];
+        for (int i = 0; i < colliders.Length; i++)
+            colliderWasEnabled[i] = colliders[i] != null && colliders[i].enabled;
         block = new MaterialPropertyBlock();
     }
 
@@ -26,14 +32,20 @@ public sealed class ArrangementItem : MonoBehaviour
         questGlow = enabled;
         if (!enabled)
         {
-            selected = false;
+            SetSelected(false);
             if (renderers != null)
                 foreach (Renderer itemRenderer in renderers)
                     if (itemRenderer != null) itemRenderer.SetPropertyBlock(null);
         }
     }
 
-    public void SetSelected(bool enabled) => selected = enabled;
+    public void SetSelected(bool enabled)
+    {
+        selected = enabled;
+        if (colliders == null) return;
+        for (int i = 0; i < colliders.Length; i++)
+            if (colliders[i] != null) colliders[i].enabled = !enabled && colliderWasEnabled[i];
+    }
 
     private void Update()
     {

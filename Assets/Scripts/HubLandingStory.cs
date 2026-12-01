@@ -8,20 +8,38 @@ public sealed class HubLandingStory : MonoBehaviour
 {
     private const string SeenKey = "VR_TermProject_OpeningStorySeen";
     private GameObject overlay;
+    private TextMeshProUGUI controllerStatusText;
+    private InputAction continueAction;
     public bool IsOpen { get; private set; }
 
     private void Awake()
     {
         if (PlayerPrefs.GetInt(SeenKey, 0) == 1) return;
+        continueAction = new InputAction("Continue", InputActionType.Button);
+        continueAction.AddBinding("<Keyboard>/enter");
+        continueAction.AddBinding("<Keyboard>/numpadEnter");
+        continueAction.AddBinding("<Keyboard>/e");
+        continueAction.AddBinding("<XRController>{RightHand}/primaryButton");
+        continueAction.Enable();
         IsOpen = true;
         BuildOverlay();
     }
 
     private void Update()
     {
-        if (!IsOpen || Keyboard.current == null) return;
-        if (Keyboard.current.enterKey.wasPressedThisFrame || Keyboard.current.numpadEnterKey.wasPressedThisFrame || Keyboard.current.eKey.wasPressedThisFrame)
-            Close();
+        if (!IsOpen) return;
+        bool confirmPressed = continueAction != null && continueAction.WasPressedThisFrame();
+        bool vrInteractPressed = PlayerMove.IsVRInteractPressed();
+        if (controllerStatusText != null) controllerStatusText.text = PlayerMove.VRInputDiagnostic;
+        if (confirmPressed || vrInteractPressed) Close();
+    }
+
+    private void OnDestroy()
+    {
+        if (continueAction == null) return;
+        continueAction.Disable();
+        continueAction.Dispose();
+        continueAction = null;
     }
 
     private void BuildOverlay()
@@ -49,7 +67,9 @@ public sealed class HubLandingStory : MonoBehaviour
         Label(canvasObject.transform, "Opening hook", "이번 학기, 수강 신청 실패와 과제 폭탄으로\n내 평점은 1.8... 이대로 가면 학사경고에 직면한다.", 31, new Color32(255, 205, 143, 255), new Vector2(0, 86), new Vector2(1050, 115), font);
         Label(canvasObject.transform, "Story", "절망에 빠진 동아대 컴퓨터공학과 학생에게 마지막 구원의 소식이 들려온다.\n\n전설적인 교수님 세 분의 특별 보충 연구 미션을 완수하면 A+를 받을 수 있다!\n\n익숙한 학과 복도를 지나 세 연구실의 문을 두드려라.\n까다로운 취향과 미션을 모두 통과하고 꿈에 그리던 4.5 만점 성적표를 손에 넣을 수 있을까?", 26, new Color32(222, 230, 234, 255), new Vector2(0, -80), new Vector2(1030, 300), font);
         Label(canvasObject.transform, "Controls", "WASD 이동   ·   마우스 시점   ·   E 상호작용", 22, new Color32(134, 206, 218, 255), new Vector2(0, -255), new Vector2(900, 44), font);
-        Label(canvasObject.transform, "Continue", "복도로 들어가기  [ Enter ]", 25, Color.white, new Vector2(0, -335), new Vector2(520, 60), font);
+        Label(canvasObject.transform, "Continue", "복도로 들어가기  [ A / Enter ]", 25, Color.white, new Vector2(0, -335), new Vector2(520, 60), font);
+        controllerStatusText = Label(canvasObject.transform, "XR input diagnostic", PlayerMove.VRInputDiagnostic, 15,
+            new Color32(164, 178, 190, 255), new Vector2(0, -372), new Vector2(1120, 28), font);
     }
 
     private void Close()
@@ -76,7 +96,7 @@ public sealed class HubLandingStory : MonoBehaviour
         return image;
     }
 
-    private static void Label(Transform parent, string name, string value, float size, Color color, Vector2 position, Vector2 dimensions, TMP_FontAsset font)
+    private static TextMeshProUGUI Label(Transform parent, string name, string value, float size, Color color, Vector2 position, Vector2 dimensions, TMP_FontAsset font)
     {
         GameObject go = new GameObject(name, typeof(RectTransform), typeof(CanvasRenderer), typeof(TextMeshProUGUI));
         go.transform.SetParent(parent, false);
@@ -92,5 +112,6 @@ public sealed class HubLandingStory : MonoBehaviour
         text.alignment = TextAlignmentOptions.Center;
         text.textWrappingMode = TextWrappingModes.Normal;
         text.raycastTarget = false;
+        return text;
     }
 }

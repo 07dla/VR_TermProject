@@ -26,9 +26,12 @@ public sealed class MissionHUD : MonoBehaviour
     private TextMeshProUGUI affinityText;
     private Image affinityFill;
     private bool modalOpen;
+    private bool vrHudLayoutApplied;
     private Action pendingAccept;
     private RectTransform acceptRect;
     private bool rapidReplyOpen;
+    private int rapidReplyOpenedFrame = -1;
+    private int modalOpenedFrame = -1;
     private GameObject rapidReplyRoot;
     private TextMeshProUGUI rapidReplyTimerText;
     private Action<bool> rapidReplyCallback;
@@ -42,6 +45,8 @@ public sealed class MissionHUD : MonoBehaviour
     private GameObject timeOverRoot;
     private float timeOverStarted;
     private float timeOverUntil;
+
+    private const float VrHudPositionMultiplier = 1.5f;
 
     private static readonly Color Navy = new Color32(18, 31, 47, 235);
     private static readonly Color Blue = new Color32(54, 133, 193, 255);
@@ -172,13 +177,16 @@ public sealed class MissionHUD : MonoBehaviour
 
     private void Update()
     {
-        if (rapidReplyOpen && (UnityEngine.InputSystem.Keyboard.current?.enterKey.wasPressedThisFrame == true || UnityEngine.InputSystem.Keyboard.current?.numpadEnterKey.wasPressedThisFrame == true))
+        bool confirmPressed = (UnityEngine.InputSystem.Keyboard.current?.enterKey.wasPressedThisFrame == true ||
+            UnityEngine.InputSystem.Keyboard.current?.numpadEnterKey.wasPressedThisFrame == true) || PlayerMove.IsVRConfirmPressed();
+
+        if (rapidReplyOpen && Time.frameCount > rapidReplyOpenedFrame && confirmPressed)
         {
             ResolveRapidReply(true);
             return;
         }
-        if (modalOpen && (UnityEngine.InputSystem.Keyboard.current?.enterKey.wasPressedThisFrame == true || UnityEngine.InputSystem.Keyboard.current?.numpadEnterKey.wasPressedThisFrame == true)) AcceptQuest(pendingAccept);
-        if (modalOpen && UnityEngine.InputSystem.Mouse.current?.leftButton.wasPressedThisFrame == true && acceptRect != null && RectTransformUtility.RectangleContainsScreenPoint(acceptRect, UnityEngine.InputSystem.Mouse.current.position.ReadValue())) AcceptQuest(pendingAccept);
+        if (modalOpen && Time.frameCount > modalOpenedFrame && confirmPressed) AcceptQuest(pendingAccept);
+        if (modalOpen && Time.frameCount > modalOpenedFrame && UnityEngine.InputSystem.Mouse.current?.leftButton.wasPressedThisFrame == true && acceptRect != null && RectTransformUtility.RectangleContainsScreenPoint(acceptRect, UnityEngine.InputSystem.Mouse.current.position.ReadValue())) AcceptQuest(pendingAccept);
         if (feedbackText != null && Time.unscaledTime > feedbackUntil) feedbackText.text = string.Empty;
         if (timeOverStamp != null)
         {
@@ -194,7 +202,6 @@ public sealed class MissionHUD : MonoBehaviour
             }
         }
     }
-
     public void ShowTimeOver()
     {
         if (timeOverRoot != null) Destroy(timeOverRoot);
@@ -244,6 +251,7 @@ public sealed class MissionHUD : MonoBehaviour
 
         if (modalRoot != null) Destroy(modalRoot);
         modalOpen = true;
+        modalOpenedFrame = Time.frameCount;
         pendingAccept = null;
         Cursor.lockState = CursorLockMode.None;
         Cursor.visible = true;
@@ -278,7 +286,7 @@ public sealed class MissionHUD : MonoBehaviour
         buttonImage.raycastTarget = true;
         Button button = buttonObject.AddComponent<Button>();
         button.targetGraphic = buttonImage;
-        Label(buttonObject.transform, "Completion acknowledge label", "확인  [ Enter ]", 20, Color.white, TextAlignmentOptions.Center,
+        Label(buttonObject.transform, "Completion acknowledge label", "확인  [ A / Enter ]", 20, Color.white, TextAlignmentOptions.Center,
             new Vector2(.5f, .5f), new Vector2(.5f, .5f), Vector2.zero, new Vector2(290, 54));
         button.onClick.AddListener(() => AcceptQuest(null));
     }
@@ -336,6 +344,98 @@ public sealed class MissionHUD : MonoBehaviour
             new Vector2(0.5f, 0), new Vector2(0.5f, 0), new Vector2(0, 63), new Vector2(700, 82));
         GameObject reticle = Panel(canvasObject.transform, "Reticle", new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), Vector2.zero, new Vector2(9, 9), Ivory);
         reticle.GetComponent<Image>().color = new Color(1, 1, 1, 0.85f);
+    }
+
+    public void ApplyVRHudLayout()
+    {
+        if (vrHudLayoutApplied) return;
+        Canvas hudCanvas = transform.Find("HUD · Campus field notes")?.GetComponent<Canvas>();
+        if (hudCanvas == null) return;
+        vrHudLayoutApplied = true;
+        if (!hudCanvas.gameObject.activeSelf) hudCanvas.gameObject.SetActive(true);
+        hudCanvas.enabled = true;
+
+        PlaceVRHudElement(hudCanvas, "Top rail", new Vector2(-150f, 180f));
+        PlaceVRHudElement(hudCanvas, "Mission title", new Vector2(-150f, 190f));
+        PlaceVRHudElement(hudCanvas, "Mission objective", new Vector2(-150f, 170f));
+        PlaceVRHudElement(hudCanvas, "Centered red stage timer", new Vector2(0f, 400f));
+        PlaceVRHudElement(hudCanvas, "Lee QTE key prompt", new Vector2(150f, 0f), 0.74f);
+
+        PlaceVRHudElement(hudCanvas, "Timer plate", new Vector2(150f, 180f), 0.74f);
+        PlaceVRHudElement(hudCanvas, "Timer caption", new Vector2(150f, 190f), 0.74f);
+        PlaceVRHudElement(hudCanvas, "Timer value", new Vector2(150f, 175f), 0.74f);
+        PlaceVRHudElement(hudCanvas, "Timer progress", new Vector2(150f, 165f), 0.74f);
+        PlaceVRHudElement(hudCanvas, "Professor affinity", new Vector2(150f, 70f), 0.74f);
+        PlaceVRHudElement(hudCanvas, "Affinity gauge plate", new Vector2(150f, 40f), 0.74f);
+
+        PlaceVRHudElement(hudCanvas, "Professor portrait frame · 서정일 교수", new Vector2(150f, -130f), 0.74f);
+        PlaceVRHudElement(hudCanvas, "Professor portrait · 서정일 교수", new Vector2(150f, -114f), 0.74f);
+        PlaceVRHudElement(hudCanvas, "Professor card name · 서정일 교수", new Vector2(150f, -155f), 0.74f);
+        PlaceVRHudElement(hudCanvas, "Professor card specialty · 서정일 교수", new Vector2(150f, -173f), 0.74f);
+        PlaceVRHudElement(hudCanvas, "Professor portrait frame · 이양민 교수", new Vector2(150f, -130f), 0.74f);
+        PlaceVRHudElement(hudCanvas, "Professor portrait frame · 옥수열 교수", new Vector2(150f, -130f), 0.74f);
+        PlaceVRHudElement(hudCanvas, "Professor portrait · 이양민 교수", new Vector2(150f, -114f), 0.74f);
+        PlaceVRHudElement(hudCanvas, "Professor portrait · 옥수열 교수", new Vector2(150f, -114f), 0.74f);
+        PlaceVRHudElement(hudCanvas, "Professor card name · 이양민 교수", new Vector2(150f, -155f), 0.74f);
+        PlaceVRHudElement(hudCanvas, "Professor card name · 옥수열 교수", new Vector2(150f, -155f), 0.74f);
+        PlaceVRHudElement(hudCanvas, "Professor card specialty · 이양민 교수", new Vector2(150f, -173f), 0.74f);
+        PlaceVRHudElement(hudCanvas, "Professor card specialty · 옥수열 교수", new Vector2(150f, -173f), 0.74f);
+
+        PlaceVRHudElement(hudCanvas, "Objective plate", new Vector2(0f, -320f));
+        PlaceVRHudElement(hudCanvas, "Feedback", new Vector2(0f, -320f));
+        PlaceVRHudElement(hudCanvas, "Interaction prompt", new Vector2(0f, -250f));
+        PlaceVRHudElement(hudCanvas, "Lee shield visual", new Vector2(-220f, -250f));
+
+        EnsureVRHudElementVisible(hudCanvas, "Top rail");
+        EnsureVRHudElementVisible(hudCanvas, "Mission title");
+        EnsureVRHudElementVisible(hudCanvas, "Mission objective");
+        EnsureVRHudElementVisible(hudCanvas, "Professor affinity");
+        EnsureVRHudElementVisible(hudCanvas, "Affinity gauge plate");
+        EnsureVRHudElementVisible(hudCanvas, "Objective plate");
+        EnsureVRHudElementVisible(hudCanvas, "Professor portrait frame · 서정일 교수");
+        EnsureVRHudElementVisible(hudCanvas, "Professor portrait · 서정일 교수");
+        EnsureVRHudElementVisible(hudCanvas, "Professor card name · 서정일 교수");
+        EnsureVRHudElementVisible(hudCanvas, "Professor card specialty · 서정일 교수");
+        EnsureVRHudElementVisible(hudCanvas, "Professor portrait frame · 이양민 교수");
+        EnsureVRHudElementVisible(hudCanvas, "Professor portrait · 이양민 교수");
+        EnsureVRHudElementVisible(hudCanvas, "Professor card name · 이양민 교수");
+        EnsureVRHudElementVisible(hudCanvas, "Professor card specialty · 이양민 교수");
+        EnsureVRHudElementVisible(hudCanvas, "Professor portrait frame · 옥수열 교수");
+        EnsureVRHudElementVisible(hudCanvas, "Professor portrait · 옥수열 교수");
+        EnsureVRHudElementVisible(hudCanvas, "Professor card name · 옥수열 교수");
+        EnsureVRHudElementVisible(hudCanvas, "Professor card specialty · 옥수열 교수");
+
+        if (sceneTimerText != null)
+            PlaceVRHudRect(sceneTimerText.rectTransform, new Vector2(0f, 400f));
+        Canvas.ForceUpdateCanvases();
+    }
+
+    private static void EnsureVRHudElementVisible(Canvas canvas, string elementName)
+    {
+        Transform element = canvas.transform.Find(elementName);
+        if (element == null) return;
+        if (!element.gameObject.activeSelf) element.gameObject.SetActive(true);
+        Graphic[] graphics = element.GetComponentsInChildren<Graphic>(true);
+        for (int i = 0; i < graphics.Length; i++)
+        {
+            if (graphics[i] == null) continue;
+            if (!graphics[i].enabled) graphics[i].enabled = true;
+            graphics[i].SetAllDirty();
+        }
+    }
+    private static void PlaceVRHudElement(Canvas canvas, string elementName, Vector2 position, float elementScale = 0.85f)
+    {
+        RectTransform rect = canvas.transform.Find(elementName) as RectTransform;
+        if (rect != null) PlaceVRHudRect(rect, position, elementScale);
+    }
+
+    private static void PlaceVRHudRect(RectTransform rect, Vector2 position, float elementScale = 0.85f)
+    {
+        rect.anchorMin = rect.anchorMax = new Vector2(0.5f, 0.5f);
+        rect.pivot = new Vector2(0.5f, 0.5f);
+        // Keep the whole in-quest HUD within the same comfortable view area as the briefing card.
+        rect.anchoredPosition = position * VrHudPositionMultiplier;
+        rect.localScale = Vector3.one * elementScale;
     }
 
     public void SetInteractionPrompt(string message) { if (interactionText != null) interactionText.text = message; }
@@ -457,6 +557,7 @@ public sealed class MissionHUD : MonoBehaviour
 
         rapidReplyCallback = answered;
         rapidReplyOpen = true;
+        rapidReplyOpenedFrame = Time.frameCount;
         Cursor.lockState = CursorLockMode.None;
         Cursor.visible = true;
         rapidReplyRoot = new GameObject("Rapid reply QTE", typeof(RectTransform));
@@ -470,7 +571,7 @@ public sealed class MissionHUD : MonoBehaviour
             new Vector2(.5f, .5f), new Vector2(.5f, .5f), new Vector2(0, 56), new Vector2(650, 48));
         rapidReplyTimerText = Label(rapidReplyRoot.transform, "Reply countdown", "응답 제한  2.0초", 18, new Color32(255, 160, 136, 255), TextAlignmentOptions.Center,
             new Vector2(.5f, .5f), new Vector2(.5f, .5f), new Vector2(0, 11), new Vector2(620, 30));
-        AddRapidReplyButton(rapidReplyRoot.transform, new Vector2(0, -76), "네, 교수님!  [ Enter ]", true);
+        AddRapidReplyButton(rapidReplyRoot.transform, new Vector2(0, -76), "네, 교수님!  [ A / Enter ]", true);
     }
 
     public void SetRapidReplyCountdown(float seconds)
@@ -523,6 +624,7 @@ public sealed class MissionHUD : MonoBehaviour
     {
         if (modalRoot != null) Destroy(modalRoot);
         modalOpen = true; pendingAccept = accepted;
+        modalOpenedFrame = Time.frameCount;
         Cursor.lockState = CursorLockMode.None; Cursor.visible = true; Time.timeScale = 0f;
         Canvas canvas = GetComponentInChildren<Canvas>();
         modalRoot = new GameObject("Quest briefing · " + professor, typeof(RectTransform)); modalRoot.transform.SetParent(canvas.transform, false);
@@ -538,7 +640,7 @@ public sealed class MissionHUD : MonoBehaviour
         GameObject buttonObj = Panel(modalRoot.transform, "Accept button", new Vector2(.5f, .5f), new Vector2(.5f, .5f), new Vector2(0, -245), new Vector2(310, 66), new Color32(43, 126, 139, 255));
         acceptRect = buttonObj.GetComponent<RectTransform>();
         Image buttonImage = buttonObj.GetComponent<Image>(); buttonImage.raycastTarget = true; Button button = buttonObj.AddComponent<Button>(); button.targetGraphic = buttonImage;
-        Label(buttonObj.transform, "Accept label", "수락하고 공략 시작  [ Enter ]", 19, Color.white, TextAlignmentOptions.Center, new Vector2(.5f, .5f), new Vector2(.5f, .5f), Vector2.zero, new Vector2(300, 56));
+        Label(buttonObj.transform, "Accept label", "수락하고 공략 시작  [ A / Enter ]", 19, Color.white, TextAlignmentOptions.Center, new Vector2(.5f, .5f), new Vector2(.5f, .5f), Vector2.zero, new Vector2(300, 56));
         button.onClick.AddListener(() => AcceptQuest(accepted));
     }
 

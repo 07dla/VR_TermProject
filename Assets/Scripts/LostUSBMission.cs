@@ -86,8 +86,8 @@ public sealed class LostUSBMission : MonoBehaviour
         if (carryingAuthentic)
         {
             bool nearProfessor = professorPoint != null && Vector3.Distance(playerCamera.transform.position, professorPoint.position) < 3.2f;
-            MissionHUD.Instance?.SetInteractionPrompt(nearProfessor ? "[ E ] 황금 USB를 옥수열 교수님께 전달" : "황금 USB를 교수님께 가져가세요.");
-            if (nearProfessor && Keyboard.current?.eKey.wasPressedThisFrame == true)
+            MissionHUD.Instance?.SetInteractionPrompt(nearProfessor ? "[ E / B ] 황금 USB를 옥수열 교수님께 전달" : "황금 USB를 교수님께 가져가세요.");
+            if (nearProfessor && (Keyboard.current?.eKey.wasPressedThisFrame == true || PlayerMove.IsVRInteractPressed()))
             {
                 if (professorAnimator != null) professorAnimator.SetTrigger("OnSuccess");
                 MissionHUD.Instance?.SetAffinity(Mathf.Max(85, score));
@@ -101,15 +101,15 @@ public sealed class LostUSBMission : MonoBehaviour
         Ray ray = playerCamera.ViewportPointToRay(new Vector3(0.5f, 0.5f));
         if (!Physics.Raycast(ray, out RaycastHit hit, 7f))
         {
-            MissionHUD.Instance?.SetInteractionPrompt("수색 지점을 조준하고 [ Q ]를 누르세요.");
+            MissionHUD.Instance?.SetInteractionPrompt("수색 지점을 조준하고 [ Q / B ]를 누르세요.");
             return;
         }
 
         SearchSpot spot = hit.collider.GetComponentInParent<SearchSpot>();
         SearchableUSB usb = hit.collider.GetComponentInParent<SearchableUSB>();
         bool canSearch = spot != null || usb != null;
-        MissionHUD.Instance?.SetInteractionPrompt(canSearch ? "[ Q ] " + (spot != null ? spot.locationName + " 열어 조사" : "USB 확인") : "수색 지점을 조준하고 [ Q ]를 누르세요.");
-        if (!canSearch || Keyboard.current?.qKey.wasPressedThisFrame != true) return;
+        MissionHUD.Instance?.SetInteractionPrompt(canSearch ? "[ Q / B ] " + (spot != null ? spot.locationName + " 열어 조사" : "USB 확인") : "수색 지점을 조준하고 [ Q / B ]를 누르세요.");
+        if (!canSearch || (Keyboard.current?.qKey.wasPressedThisFrame != true && !PlayerMove.IsVRInteractPressed())) return;
 
         if (spot != null)
         {

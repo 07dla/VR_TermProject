@@ -15,6 +15,13 @@ public sealed class GameplayBloom : MonoBehaviour
         Camera camera = GetComponent<Camera>();
         UniversalAdditionalCameraData cameraData = GetComponent<UniversalAdditionalCameraData>();
         if (cameraData == null) cameraData = gameObject.AddComponent<UniversalAdditionalCameraData>();
+        if (Application.isMobilePlatform)
+        {
+            // Keep the Quest render path free of the full-screen bloom pass.
+            cameraData.renderPostProcessing = false;
+            return;
+        }
+
         cameraData.renderPostProcessing = true;
         cameraData.volumeLayerMask = ~0;
         cameraData.volumeTrigger = camera.transform;
@@ -28,7 +35,7 @@ public sealed class GameplayBloom : MonoBehaviour
         bloom.scatter.overrideState = true;
         bloom.scatter.value = 0.68f;
         bloom.highQualityFiltering.overrideState = true;
-        bloom.highQualityFiltering.value = true;
+        bloom.highQualityFiltering.value = !Application.isMobilePlatform;
 
         GameObject volumeObject = new GameObject("Global volume · quest neon bloom");
         volumeObject.transform.SetParent(transform, false);

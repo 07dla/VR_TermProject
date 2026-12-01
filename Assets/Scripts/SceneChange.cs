@@ -49,7 +49,7 @@ public class SceneChange : MonoBehaviour
         isPlayerNearby = true;
         blockedMessage = false;
 
-        if (promptTextUI != null) promptTextUI.text = promptMessage;
+        if (promptTextUI != null) promptTextUI.text = GetPromptMessage();
         SetActivePopup(true);
     }
 
@@ -70,7 +70,7 @@ public class SceneChange : MonoBehaviour
             isPlayerNearby = proximityTrigger.bounds.Contains(player.transform.position);
             if (isPlayerNearby != wasNearby) blockedMessage = false;
             if (MissionHUD.Instance != null)
-                MissionHUD.Instance.SetInteractionPrompt(isPlayerNearby ? (blockedMessage ? "먼저 세 연구실의 특별 보충 미션을 모두 완료하세요." : promptMessage) : string.Empty);
+                MissionHUD.Instance.SetInteractionPrompt(isPlayerNearby ? (blockedMessage ? "먼저 세 연구실의 특별 보충 미션을 모두 완료하세요." : GetPromptMessage()) : string.Empty);
         }
 
         // PC 키보드 E키 또는 오큘러스 컨트롤러 버튼(A / 트리거) 감지
@@ -91,6 +91,14 @@ public class SceneChange : MonoBehaviour
                 StartCoroutine(FadeAndLoadScene());
             }
         }
+    }
+
+    private string GetPromptMessage()
+    {
+        return promptMessage
+            .Replace("[ E ]", "[ E / B ]")
+            .Replace("[E]", "[E / B]")
+            .Replace("E\uD0A4", "E / B");
     }
 
     private void SetActivePopup(bool active)

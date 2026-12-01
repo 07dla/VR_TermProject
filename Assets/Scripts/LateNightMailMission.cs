@@ -129,7 +129,7 @@ public sealed class LateNightMailMission : MonoBehaviour
             return;
         }
 
-        bool shieldHeld = Keyboard.current != null && (Keyboard.current.leftShiftKey.isPressed || Keyboard.current.rightShiftKey.isPressed);
+        bool shieldHeld = (Keyboard.current != null && (Keyboard.current.leftShiftKey.isPressed || Keyboard.current.rightShiftKey.isPressed)) || PlayerMove.IsVRShieldHeld();
         MissionHUD.Instance?.SetShieldVisible(shieldHeld);
         remaining -= Time.deltaTime;
         MissionHUD.Instance?.SetTimer(remaining, duration);
@@ -158,11 +158,11 @@ public sealed class LateNightMailMission : MonoBehaviour
             }
         }
         if (deliveries > 0 && !qteComplete && !qteActive && !questionPending && Time.time >= qteRetryAt) StartQTE();
-        if (!questionPending) HandleInteraction();
+        if (!questionPending && !qteActive) HandleInteraction();
         SpawnPaperHazard();
         if (carrying && playerCamera != null && carriedCan != null)
         {
-            carriedCan.transform.position = playerCamera.transform.position + playerCamera.transform.forward * 0.75f - playerCamera.transform.up * 0.22f;
+            carriedCan.transform.position = playerCamera.transform.position + playerCamera.transform.forward * 0.75f + playerCamera.transform.right * 0.15f - playerCamera.transform.up * 0.22f;
             carriedCan.transform.rotation = playerCamera.transform.rotation;
         }
         if (!complete && !questionPending && !qteActive) RefreshHUD();
@@ -171,7 +171,7 @@ public sealed class LateNightMailMission : MonoBehaviour
     private void OpenBriefing()
     {
         MissionHUD.Instance?.ShowQuestBriefing("이양민 교수님의 심야 연구실", "자네, 내 메일 확인했나? 몬스터는?", "밤샘 코딩 중인 교수님의 에너지와 받은 편지함을 지켜내세요.",
-            "• 제한 시간 60초 안에 미션을 완료하세요\n• 냉장고 음료를 교수님 책상까지 배달 (E) · 배달하면 배터리 충전\n• 날아오는 과제 폭탄은 좌우로 피하거나 SHIFT 방패로 막기\n• 1/2/3/4/SPACE 키를 각각 2초 안에 연속 입력\n• 입력 완료 후 2초 안에 ‘네, 교수님!’을 누르고 음료 2회 전달을 완료하세요", "난이도  ★★★★☆", "♡ 0 / 100", BeginQuest);
+            "• 제한 시간 60초 안에 미션을 완료하세요\n• 냉장고 음료를 교수님 책상까지 배달 (E / B) · 배달하면 배터리 충전\n• 날아오는 과제 폭탄은 좌우로 피하거나 SHIFT / Grip 방패로 막기\n• 1/A, 2/B, 3/X, 4/Y, SPACE/Trigger 키를 각각 2초 안에 연속 입력\n• 입력 완료 후 2초 안에 ‘네, 교수님!’을 누르고 음료 2회 전달을 완료하세요", "난이도  ★★★★☆", "♡ 0 / 100", BeginQuest);
     }
 
     private void BeginQuest()
@@ -187,7 +187,8 @@ public sealed class LateNightMailMission : MonoBehaviour
 
     private void HandleInteraction()
     {
-        if (Keyboard.current == null || !Keyboard.current.eKey.wasPressedThisFrame || playerCamera == null) return;
+        bool interactPressed = Keyboard.current?.eKey.wasPressedThisFrame == true || PlayerMove.IsVRInteractPressed();
+        if (!interactPressed || playerCamera == null) return;
         if (!carrying && fridgePoint != null && Vector3.Distance(playerCamera.transform.position, fridgePoint.position) < 4.5f)
         {
             carrying = true;
@@ -236,7 +237,7 @@ public sealed class LateNightMailMission : MonoBehaviour
 
     private void HandleQTE()
     {
-        if (!qteActive || Keyboard.current == null) return;
+        if (!qteActive) return;
         if (Time.time > qteDeadline)
         {
             FailQTE("답장이 늦었네. 배터리도 5% 줄었어.");
@@ -307,14 +308,20 @@ public sealed class LateNightMailMission : MonoBehaviour
 
     private Key? PressedQTEKey()
     {
-        if (Keyboard.current == null) return null;
-        foreach (Key key in qteKeys)
-            if (WasPressed(key)) return key;
+        if (Keyboard.current != null)
+        {
+            foreach (Key key in qteKeys)
+                if (WasPressed(key)) return key;
+        }
+
+        for (int i = 0; i < qteKeys.Length; i++)
+            if (PlayerMove.IsVRQTEButtonPressed(i)) return qteKeys[i];
         return null;
     }
 
     private bool WasPressed(Key key)
     {
+        if (Keyboard.current == null) return false;
         switch (key)
         {
             case Key.Digit1: return Keyboard.current.digit1Key.wasPressedThisFrame;
@@ -324,7 +331,6 @@ public sealed class LateNightMailMission : MonoBehaviour
             default: return Keyboard.current.spaceKey.wasPressedThisFrame;
         }
     }
-
     private void SpawnPaperHazard()
     {
         if (hazardCooldown > 0 || playerCamera == null || professorPoint == null) return;
@@ -355,10 +361,10 @@ public sealed class LateNightMailMission : MonoBehaviour
 
     public void HitByPaper()
     {
-        if (Keyboard.current != null && (Keyboard.current.leftShiftKey.isPressed || Keyboard.current.rightShiftKey.isPressed))
+        if ((Keyboard.current != null && (Keyboard.current.leftShiftKey.isPressed || Keyboard.current.rightShiftKey.isPressed)) || PlayerMove.IsVRShieldHeld())
         {
             score = Mathf.Min(100, score + 2);
-            MissionHUD.Instance?.Feedback("방패 방어 성공! SHIFT를 유지해 과제를 막았습니다.", true);
+            MissionHUD.Instance?.Feedback("방패 방어 성공! SHIFT / GRIP를 유지해 과제를 막았습니다.", true);
             return;
         }
         score = Mathf.Max(0, score - 12);
@@ -405,11 +411,12 @@ public sealed class LateNightMailMission : MonoBehaviour
     {
         switch (key)
         {
-            case Key.Digit1: return "1";
-            case Key.Digit2: return "2";
-            case Key.Digit3: return "3";
-            case Key.Digit4: return "4";
-            default: return "SPACE";
+            case Key.Digit1: return "1  (A)";
+            case Key.Digit2: return "2  (B)";
+            case Key.Digit3: return "3  (X)";
+            case Key.Digit4: return "4  (Y)";
+            default: return "SPACE  (TRIGGER)";
         }
     }
+
 }

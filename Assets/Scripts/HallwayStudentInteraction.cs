@@ -1,3 +1,4 @@
+using System.Collections.Generic;
 using TMPro;
 using UnityEngine;
 using UnityEngine.InputSystem;
@@ -12,12 +13,13 @@ public sealed class HallwayStudentInteraction : MonoBehaviour
     private float dialogueUntil;
     private Transform nearest;
     private float scanAt;
+    private readonly List<Transform> students = new List<Transform>();
 
     private void Start()
     {
         playerCamera = GetComponent<Camera>();
         BuildOverlay();
-        AttachWalkers();
+        CacheStudentsAndAttachWalkers();
     }
 
     private void Update()
@@ -27,41 +29,50 @@ public sealed class HallwayStudentInteraction : MonoBehaviour
             scanAt = Time.time + 0.25f;
             FindNearestStudent();
         }
-        bool inRange = nearest != null && playerCamera != null && Vector3.Distance(playerCamera.transform.position, nearest.position) < 2.8f;
-        if (prompt != null) prompt.text = inRange ? "[ Q ] 학생에게 말을 걸기" : string.Empty;
-        if (inRange && Keyboard.current?.qKey.wasPressedThisFrame == true)
+        bool inRange = nearest != null && playerCamera != null && (playerCamera.transform.position - nearest.position).sqrMagnitude < 7.84f;
+        string promptText = inRange ? "[ Q / B ] 학생에게 말을 걸기" : string.Empty;
+        if (prompt != null && prompt.text != promptText) prompt.text = promptText;
+        if ((inRange && Keyboard.current?.qKey.wasPressedThisFrame == true) || (inRange && PlayerMove.IsVRInteractPressed()))
         {
-            if (dialogue != null) dialogue.text = "이 복도에는 세 분의 전설적인 교수님이 계세요!\n연구실에 들어가 특별 미션을 공략해 보세요.";
+            const string message = "이 복도에는 세 분의 전설적인 교수님이 계세요!\n연구실에 들어가 특별 미션을 공략해 보세요.";
+            if (dialogue != null && dialogue.text != message) dialogue.text = message;
             dialogueUntil = Time.unscaledTime + 4f;
         }
-        if (dialogue != null && Time.unscaledTime > dialogueUntil) dialogue.text = string.Empty;
+        if (dialogue != null && dialogueUntil > 0f && Time.unscaledTime >= dialogueUntil)
+        {
+            dialogueUntil = 0f;
+            if (dialogue.text.Length > 0) dialogue.text = string.Empty;
+        }
     }
 
     private void FindNearestStudent()
     {
         nearest = null;
-        float best = float.MaxValue;
-        GameObject[] students = GameObject.FindGameObjectsWithTag("Untagged");
-        foreach (GameObject candidate in students)
+        float bestSqrDistance = float.MaxValue;
+        Vector3 playerPosition = playerCamera != null ? playerCamera.transform.position : transform.position;
+        for (int i = 0; i < students.Count; i++)
         {
-            if (!candidate.name.StartsWith("Background student ·")) continue;
-            float distance = Vector3.Distance(transform.position, candidate.transform.position);
-            if (distance >= best) continue;
-            best = distance;
-            nearest = candidate.transform;
+            Transform candidate = students[i];
+            if (candidate == null) continue;
+            float sqrDistance = (playerPosition - candidate.position).sqrMagnitude;
+            if (sqrDistance >= bestSqrDistance) continue;
+            bestSqrDistance = sqrDistance;
+            nearest = candidate;
         }
     }
 
-    private static void AttachWalkers()
+    private void CacheStudentsAndAttachWalkers()
     {
         GameObject[] objects = GameObject.FindGameObjectsWithTag("Untagged");
-        foreach (GameObject candidate in objects)
+        for (int i = 0; i < objects.Length; i++)
         {
-            if (!candidate.name.StartsWith("Background student ·") || candidate.GetComponent<HallwayStudentWalker>() != null) continue;
-            candidate.AddComponent<HallwayStudentWalker>();
+            GameObject candidate = objects[i];
+            if (!candidate.name.StartsWith("Background student ·")) continue;
+            students.Add(candidate.transform);
+            if (candidate.GetComponent<HallwayStudentWalker>() == null)
+                candidate.AddComponent<HallwayStudentWalker>();
         }
     }
-
     private void BuildOverlay()
     {
         GameObject canvasObject = new GameObject("Hallway student prompts", typeof(RectTransform), typeof(Canvas), typeof(CanvasScaler));

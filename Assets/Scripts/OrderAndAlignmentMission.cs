@@ -14,6 +14,9 @@ public sealed class OrderAndAlignmentMission : MonoBehaviour
     private int score;
     private bool complete;
     private bool active;
+    private Vector2 deskMinimum;
+    private Vector2 deskMaximum;
+    private bool hasDeskBounds;
 
     private void Start()
     {
@@ -26,6 +29,7 @@ public sealed class OrderAndAlignmentMission : MonoBehaviour
 
         playerCamera = Camera.main;
         markers = FindObjectsByType<PlacementMarker>(FindObjectsSortMode.None);
+        CacheDeskBounds();
         items = FindObjectsByType<ArrangementItem>(FindObjectsSortMode.None);
         remaining = duration;
         MissionHUD.Instance?.SetTitle("01  /  규격과 정리정돈");
@@ -33,7 +37,7 @@ public sealed class OrderAndAlignmentMission : MonoBehaviour
         MissionHUD.Instance?.SetTimer(remaining, duration);
         MissionHUD.Instance?.SetAffinity(0);
         MissionHUD.Instance?.ShowQuestBriefing("서정일 교수님의 연구실", "연구의 기본은 정리정돈이다!", "흩어진 실험 도구 6개를 각각 알맞은 위치에 놓으세요.",
-            "• 푸르게 빛나는 물체를 조준하고 왼쪽 클릭으로 집기\n• 집으면 주황색 가이드가 놓을 위치를 알려줍니다\n• 물체를 해당 위치에 놓으면 정리 완료\n• 오른쪽 클릭으로 내려놓기 · 제한 시간 60초", "난이도  ★★★☆☆", "♡ 0 / 100", BeginQuest);
+            "• 푸르게 빛나는 물체를 조준하고 왼쪽 클릭으로 집기\n• 집으면 주황색 가이드가 놓을 위치를 알려줍니다\n• 물체를 해당 위치에 놓으면 정리 완료\n• 오른쪽 클릭으로 내려놓기 · 제한 시간 60초 (VR Grip: hold to pick, release to place)", "난이도  ★★★☆☆", "♡ 0 / 100", BeginQuest);
     }
 
     private void BeginQuest()
@@ -50,10 +54,12 @@ public sealed class OrderAndAlignmentMission : MonoBehaviour
         remaining -= Time.deltaTime;
         MissionHUD.Instance?.SetTimer(remaining, duration);
         if (remaining <= 0) { Finish(false); return; }
-        if (playerCamera == null || Mouse.current == null) return;
+        if (playerCamera == null) return;
 
         Ray ray = playerCamera.ViewportPointToRay(new Vector3(0.5f, 0.5f));
-        if (Mouse.current.leftButton.wasPressedThisFrame && held == null)
+        bool mousePickPressed = Mouse.current != null && Mouse.current.leftButton.wasPressedThisFrame;
+        bool gripPickPressed = PlayerMove.IsVRGripPressed();
+        if ((mousePickPressed || gripPickPressed) && held == null)
         {
             if (Physics.Raycast(ray, out RaycastHit hit, 6f))
             {
@@ -68,21 +74,60 @@ public sealed class OrderAndAlignmentMission : MonoBehaviour
         }
         if (held != null)
         {
-            if (Mouse.current.rightButton.wasPressedThisFrame)
+            if (Mouse.current != null && Mouse.current.rightButton.wasPressedThisFrame)
             {
                 DropHeldItem();
                 return;
             }
-            Plane tablePlane = new Plane(Vector3.up, new Vector3(0, 1.02f, 0));
-            if (tablePlane.Raycast(ray, out float enter))
+            if (PlayerMove.IsVRShieldHeld() &&
+                PlayerMove.TryGetVRRightControllerPose(playerCamera, out Vector3 handPosition, out Quaternion handRotation))
             {
-                Vector3 point = ray.GetPoint(enter);
-                held.transform.position = new Vector3(point.x, 1.02f, point.z);
+                held.transform.position = handPosition + handRotation * Vector3.forward * 0.75f - playerCamera.transform.right * 0.15f + playerCamera.transform.up * 0.18f;
             }
-            if (Mouse.current.leftButton.wasReleasedThisFrame) TryPlace(held);
+            else
+            {
+                Plane tablePlane = new Plane(Vector3.up, new Vector3(0, 1.02f, 0));
+                if (tablePlane.Raycast(ray, out float enter) && enter >= 0f && enter <= 6f)
+                {
+                    Vector3 point = ray.GetPoint(enter);
+                    if (hasDeskBounds)
+                    {
+                        point.x = Mathf.Clamp(point.x, deskMinimum.x, deskMaximum.x);
+                        point.z = Mathf.Clamp(point.z, deskMinimum.y, deskMaximum.y);
+                    }
+                    held.transform.position = new Vector3(point.x, 1.02f, point.z);
+                }
+            }
+            bool mouseReleased = Mouse.current != null && Mouse.current.leftButton.wasReleasedThisFrame;
+            if (mouseReleased || PlayerMove.IsVRGripReleased()) TryPlace(held);
         }
     }
 
+    private void CacheDeskBounds()
+    {
+        hasDeskBounds = false;
+        if (markers == null || markers.Length == 0) return;
+
+        float minX = float.PositiveInfinity;
+        float maxX = float.NegativeInfinity;
+        float minZ = float.PositiveInfinity;
+        float maxZ = float.NegativeInfinity;
+        foreach (PlacementMarker marker in markers)
+        {
+            if (marker == null) continue;
+            Vector3 position = marker.transform.position;
+            minX = Mathf.Min(minX, position.x);
+            maxX = Mathf.Max(maxX, position.x);
+            minZ = Mathf.Min(minZ, position.z);
+            maxZ = Mathf.Max(maxZ, position.z);
+        }
+
+        if (float.IsInfinity(minX)) return;
+        const float deskMargin = 0.6f;
+        deskMinimum = new Vector2(minX - deskMargin, minZ - deskMargin);
+        deskMaximum = new Vector2(maxX + deskMargin, maxZ + deskMargin);
+        hasDeskBounds = true;
+    }
     private void DropHeldItem()
     {
         ArrangementItem dropped = held;

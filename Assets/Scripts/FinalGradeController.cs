@@ -90,7 +90,8 @@ public sealed class FinalGradeController : MonoBehaviour
                 speechBubble.rotation = Quaternion.LookRotation(lookDir);
         }
 
-        bool vrPressed = PlayerMove.IsVRInteractPressed();
+        bool vrInteractPressed = PlayerMove.IsVRInteractPressed();
+        bool vrConfirmPressed = PlayerMove.IsVRConfirmPressed();
 
         if (!transcriptShown)
         {
@@ -103,10 +104,10 @@ public sealed class FinalGradeController : MonoBehaviour
             {
                 interactionPanel.SetActive(near);
                 if (near && interactionPrompt != null)
-                    interactionPrompt.text = "[E / 컨트롤러 버튼]을 눌러 최종 성적표를 수령하세요.";
+                    interactionPrompt.text = "[E / B]을 눌러 최종 성적표를 수령하세요.";
             }
 
-            if (near && (Keyboard.current?.eKey.wasPressedThisFrame == true || vrPressed))
+            if (near && (Keyboard.current?.eKey.wasPressedThisFrame == true || vrInteractPressed))
             {
                 transcriptShown = true;
                 if (interactionPanel != null) interactionPanel.SetActive(false);
@@ -117,7 +118,7 @@ public sealed class FinalGradeController : MonoBehaviour
         else
         {
             bool enterPressed = (Keyboard.current != null &&
-                (Keyboard.current.enterKey.wasPressedThisFrame || Keyboard.current.numpadEnterKey.wasPressedThisFrame)) || vrPressed;
+                (Keyboard.current.enterKey.wasPressedThisFrame || Keyboard.current.numpadEnterKey.wasPressedThisFrame)) || vrConfirmPressed;
 
             if (enterPressed && stampTime > 0.45f)
             {
