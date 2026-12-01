@@ -339,7 +339,7 @@ public sealed class MissionHUD : MonoBehaviour
         BuildProfessorCard(canvasObject.transform);
         Panel(canvasObject.transform, "Objective plate", new Vector2(0.5f, 0), new Vector2(0.5f, 0), new Vector2(0, 60), new Vector2(740, 116), Navy);
         interactionText = Label(canvasObject.transform, "Interaction prompt", "", 25, Ivory, TextAlignmentOptions.Center,
-            new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), new Vector2(0, -120), new Vector2(720, 54));
+            new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), new Vector2(0, 0), new Vector2(720, 54));
         feedbackText = Label(canvasObject.transform, "Feedback", "", 29, Gold, TextAlignmentOptions.Center,
             new Vector2(0.5f, 0), new Vector2(0.5f, 0), new Vector2(0, 63), new Vector2(700, 82));
         GameObject reticle = Panel(canvasObject.transform, "Reticle", new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), Vector2.zero, new Vector2(9, 9), Ivory);
@@ -354,43 +354,59 @@ public sealed class MissionHUD : MonoBehaviour
         vrHudLayoutApplied = true;
         if (!hudCanvas.gameObject.activeSelf) hudCanvas.gameObject.SetActive(true);
         hudCanvas.enabled = true;
+        string[] rightHudElements =
+        {
+            "Timer plate",
+            "Timer caption",
+            "Timer value",
+            "Timer progress",
+            "Professor affinity",
+            "Affinity gauge plate"
+        };
 
-        PlaceVRHudElement(hudCanvas, "Top rail", new Vector2(-150f, 180f));
-        PlaceVRHudElement(hudCanvas, "Mission title", new Vector2(-150f, 190f));
-        PlaceVRHudElement(hudCanvas, "Mission objective", new Vector2(-150f, 170f));
-        PlaceVRHudElement(hudCanvas, "Centered red stage timer", new Vector2(0f, 400f));
-        PlaceVRHudElement(hudCanvas, "Lee QTE key prompt", new Vector2(150f, 0f), 0.74f);
+        foreach (string elementName in rightHudElements)
+        {
+            Transform element = hudCanvas.transform.Find(elementName);
+            if (element != null)
+                element.gameObject.SetActive(false);
+        }
+
+        PlaceVRHudElement(hudCanvas, "Top rail", new Vector2(-200f, 140f));
+        PlaceVRHudElement(hudCanvas, "Mission title", new Vector2(-200f, 150f));
+        PlaceVRHudElement(hudCanvas, "Mission objective", new Vector2(-200f, 130f));
+        PlaceVRHudElement(hudCanvas, "Centered red stage timer", new Vector2(0f, 205f));
+        PlaceVRHudElement(hudCanvas, "Lee QTE key prompt", new Vector2(0f, -145f), 0.74f);
 
         PlaceVRHudElement(hudCanvas, "Timer plate", new Vector2(150f, 180f), 0.74f);
         PlaceVRHudElement(hudCanvas, "Timer caption", new Vector2(150f, 190f), 0.74f);
         PlaceVRHudElement(hudCanvas, "Timer value", new Vector2(150f, 175f), 0.74f);
         PlaceVRHudElement(hudCanvas, "Timer progress", new Vector2(150f, 165f), 0.74f);
-        PlaceVRHudElement(hudCanvas, "Professor affinity", new Vector2(150f, 70f), 0.74f);
-        PlaceVRHudElement(hudCanvas, "Affinity gauge plate", new Vector2(150f, 40f), 0.74f);
+        PlaceVRHudElement(hudCanvas, "Professor affinity", new Vector2(150f, 110f), 0.74f);
+        PlaceVRHudElement(hudCanvas, "Affinity gauge plate", new Vector2(150f, 80f), 0.74f);
 
-        PlaceVRHudElement(hudCanvas, "Professor portrait frame · 서정일 교수", new Vector2(150f, -130f), 0.74f);
-        PlaceVRHudElement(hudCanvas, "Professor portrait · 서정일 교수", new Vector2(150f, -114f), 0.74f);
-        PlaceVRHudElement(hudCanvas, "Professor card name · 서정일 교수", new Vector2(150f, -155f), 0.74f);
-        PlaceVRHudElement(hudCanvas, "Professor card specialty · 서정일 교수", new Vector2(150f, -173f), 0.74f);
-        PlaceVRHudElement(hudCanvas, "Professor portrait frame · 이양민 교수", new Vector2(150f, -130f), 0.74f);
-        PlaceVRHudElement(hudCanvas, "Professor portrait frame · 옥수열 교수", new Vector2(150f, -130f), 0.74f);
-        PlaceVRHudElement(hudCanvas, "Professor portrait · 이양민 교수", new Vector2(150f, -114f), 0.74f);
-        PlaceVRHudElement(hudCanvas, "Professor portrait · 옥수열 교수", new Vector2(150f, -114f), 0.74f);
-        PlaceVRHudElement(hudCanvas, "Professor card name · 이양민 교수", new Vector2(150f, -155f), 0.74f);
-        PlaceVRHudElement(hudCanvas, "Professor card name · 옥수열 교수", new Vector2(150f, -155f), 0.74f);
-        PlaceVRHudElement(hudCanvas, "Professor card specialty · 이양민 교수", new Vector2(150f, -173f), 0.74f);
-        PlaceVRHudElement(hudCanvas, "Professor card specialty · 옥수열 교수", new Vector2(150f, -173f), 0.74f);
+        PlaceVRHudElement(hudCanvas, "Professor portrait frame · 서정일 교수", new Vector2(260f, -25f), 0.74f);
+        PlaceVRHudElement(hudCanvas, "Professor portrait · 서정일 교수", new Vector2(260f, -9f), 0.74f);
+        PlaceVRHudElement(hudCanvas, "Professor card name · 서정일 교수", new Vector2(260f, -60f), 0.74f);
+        PlaceVRHudElement(hudCanvas, "Professor card specialty · 서정일 교수", new Vector2(260f, -80f), 0.74f);
+        PlaceVRHudElement(hudCanvas, "Professor portrait frame · 이양민 교수", new Vector2(260f, -25f), 0.74f);
+        PlaceVRHudElement(hudCanvas, "Professor portrait frame · 옥수열 교수", new Vector2(260f, -25f), 0.74f);
+        PlaceVRHudElement(hudCanvas, "Professor portrait · 이양민 교수", new Vector2(260f, -9f), 0.74f);
+        PlaceVRHudElement(hudCanvas, "Professor portrait · 옥수열 교수", new Vector2(260f, -9f), 0.74f);
+        PlaceVRHudElement(hudCanvas, "Professor card name · 이양민 교수", new Vector2(260f, -60f), 0.74f);
+        PlaceVRHudElement(hudCanvas, "Professor card name · 옥수열 교수", new Vector2(260f, -60f), 0.74f);
+        PlaceVRHudElement(hudCanvas, "Professor card specialty · 이양민 교수", new Vector2(260f, -80f), 0.74f);
+        PlaceVRHudElement(hudCanvas, "Professor card specialty · 옥수열 교수", new Vector2(260f, -80f), 0.74f);
 
-        PlaceVRHudElement(hudCanvas, "Objective plate", new Vector2(0f, -320f));
-        PlaceVRHudElement(hudCanvas, "Feedback", new Vector2(0f, -320f));
-        PlaceVRHudElement(hudCanvas, "Interaction prompt", new Vector2(0f, -250f));
-        PlaceVRHudElement(hudCanvas, "Lee shield visual", new Vector2(-220f, -250f));
+        PlaceVRHudElement(hudCanvas, "Objective plate", new Vector2(0f, -205f));
+        PlaceVRHudElement(hudCanvas, "Feedback", new Vector2(0f, -205));
+        PlaceVRHudElement(hudCanvas, "Interaction prompt", new Vector2(0f, -145f));
+        PlaceVRHudElement(hudCanvas, "Lee shield visual", new Vector2(280f, -210f));
 
         EnsureVRHudElementVisible(hudCanvas, "Top rail");
         EnsureVRHudElementVisible(hudCanvas, "Mission title");
         EnsureVRHudElementVisible(hudCanvas, "Mission objective");
-        EnsureVRHudElementVisible(hudCanvas, "Professor affinity");
-        EnsureVRHudElementVisible(hudCanvas, "Affinity gauge plate");
+        //EnsureVRHudElementVisible(hudCanvas, "Professor affinity");
+        //EnsureVRHudElementVisible(hudCanvas, "Affinity gauge plate");
         EnsureVRHudElementVisible(hudCanvas, "Objective plate");
         EnsureVRHudElementVisible(hudCanvas, "Professor portrait frame · 서정일 교수");
         EnsureVRHudElementVisible(hudCanvas, "Professor portrait · 서정일 교수");
@@ -406,7 +422,7 @@ public sealed class MissionHUD : MonoBehaviour
         EnsureVRHudElementVisible(hudCanvas, "Professor card specialty · 옥수열 교수");
 
         if (sceneTimerText != null)
-            PlaceVRHudRect(sceneTimerText.rectTransform, new Vector2(0f, 400f));
+            PlaceVRHudRect(sceneTimerText.rectTransform, new Vector2(0f, 210f));
         Canvas.ForceUpdateCanvases();
     }
 
@@ -546,6 +562,8 @@ public sealed class MissionHUD : MonoBehaviour
             shieldImage.raycastTarget = false;
         }
         shieldVisualRoot.SetActive(true);
+        if (vrHudLayoutApplied)
+            PlaceVRHudElement(canvas, "Lee shield visual", new Vector2(280f, -210f));
     }
 
     public void ShowRapidReplyPrompt(Action<bool> answered)

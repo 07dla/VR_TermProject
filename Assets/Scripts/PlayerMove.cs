@@ -14,7 +14,7 @@ public sealed class PlayerMove : MonoBehaviour
     [SerializeField] private float mouseSensitivity = 0.12f;
     [SerializeField] private float vrTurnSpeed = 85f;
     private const float VrMoveSpeedMultiplier = 0.43f;
-    private const float SharedVrHudDistance = 1.2f;
+    private const float SharedVrHudDistance = 0.5f;
     private const float VrStickDeadzone = 0.18f;
     [SerializeField] private float gravity = -18f;
     [SerializeField] private float pitchLimit = 82f;
@@ -187,7 +187,7 @@ public sealed class PlayerMove : MonoBehaviour
 
         Vector3 flatForward = Vector3.ProjectOnPlane(transform.forward, Vector3.up).normalized;
         Vector3 flatRight = Vector3.ProjectOnPlane(transform.right, Vector3.up).normalized;
-        float vrSpeedMultiplier = isHallwayScene ? 0.46f : VrMoveSpeedMultiplier;
+        float vrSpeedMultiplier = isHallwayScene ? 0.7f : VrMoveSpeedMultiplier;
         float appliedMoveSpeed = moveSpeed * (vrActive ? vrSpeedMultiplier : 1f);
         Vector3 horizontal = (flatRight * move.x + flatForward * move.y) * appliedMoveSpeed;
 

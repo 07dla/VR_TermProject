@@ -82,7 +82,7 @@ public sealed class OrderAndAlignmentMission : MonoBehaviour
             if (PlayerMove.IsVRShieldHeld() &&
                 PlayerMove.TryGetVRRightControllerPose(playerCamera, out Vector3 handPosition, out Quaternion handRotation))
             {
-                held.transform.position = handPosition + handRotation * Vector3.forward * 0.75f - playerCamera.transform.right * 0.15f + playerCamera.transform.up * 0.18f;
+                held.transform.position = handPosition + handRotation * Vector3.forward * 0.75f - playerCamera.transform.right * 0.2f + playerCamera.transform.up * -1f;
             }
             else
             {
